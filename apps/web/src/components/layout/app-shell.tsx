@@ -13,6 +13,8 @@ import { Logo } from './logo';
 export interface NavItem {
   href: string;
   label: string;
+  /** A shorter name for the phone tab bar. */
+  short?: string;
   Icon: LucideIcon;
   /** Shown in the phone tab bar (at most four). */
   tab?: boolean;
@@ -86,7 +88,7 @@ export function AppShell({ area, home, groups, children }: { area: string; home:
         <header className="sticky top-0 z-20 border-b border-line bg-cream/92 pt-[env(safe-area-inset-top)] backdrop-blur-md">
           <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-40 focus:rounded-full focus:bg-white focus:px-4 focus:py-2">{nav('skip')}</a>
           <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <Link href="/" aria-label="SARANJOM" className="inline-flex min-h-11 items-center lg:hidden"><Logo compact /></Link>
+            <Link href="/" aria-label="SARANJOM" className="inline-flex min-h-11 min-w-11 items-center lg:hidden"><Logo compact /></Link>
             <nav aria-label={t('breadcrumbs')} className="min-w-0 flex-1">
               <ol className="flex items-center gap-1.5 text-sm">
                 <li className="hidden shrink-0 sm:block"><Link href={home} className="inline-flex min-h-11 items-center font-semibold text-muted hover:underline">{area}</Link></li>
@@ -120,7 +122,7 @@ export function AppShell({ area, home, groups, children }: { area: string; home:
               <Link href={item.href} aria-current={isActive(item) ? 'page' : undefined}
                 className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-bold ${isActive(item) ? 'text-emerald-900' : 'text-muted'}`}>
                 <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive(item) ? 'bg-mint-100' : ''}`}><item.Icon className="size-5" aria-hidden /></span>
-                <span className="max-w-full truncate">{item.label}</span>
+                <span className="max-w-full truncate">{item.short ?? item.label}</span>
                 {!!item.badge && <span className="absolute right-[18%] top-1.5 min-w-4.5 rounded-full bg-gold-400 px-1 text-[10px] font-extrabold leading-4.5 text-emerald-950">{item.badge}</span>}
               </Link>
             </li>

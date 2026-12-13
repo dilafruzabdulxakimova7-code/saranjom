@@ -1,58 +1,32 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
-import type { Booking } from '@saranjom/shared';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '@/components/link';
-import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorAlert } from '@/components/ui/feedback';
+import { EmptyState } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/page';
 import { Query } from '@/components/ui/query';
+import { Tabs } from '@/components/ui/tabs';
 import { BookingCard } from '@/features/booking/booking-card';
-import { useBookingAction } from '@/features/booking/use-booking';
 import { api } from '@/lib/api';
-
-type Scope = 'available' | 'mine' | 'history';
-type Job = Booking & { cleanerEarning: number };
-
-function Offer({ job }: { job: Job }) {
-  const t = useTranslations('cleaner');
-  const accept = useBookingAction(job.id, () => api(`/cleaner/jobs/${job.id}/accept`, { method: 'POST' }));
-  const reject = useBookingAction(job.id, () => api(`/cleaner/jobs/${job.id}/release`, { method: 'POST' }));
-  return (
-    <BookingCard booking={job} earning={job.cleanerEarning}>
-      {job.cleanerId && <p className="chip mt-2 bg-gold-200 text-gold-700">{t('offered')}</p>}
-      <div className="mt-3"><ErrorAlert error={accept.error ?? reject.error} /></div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button busy={accept.isPending} onClick={() => accept.mutate()}>{t('accept')}</Button>
-        {job.cleanerId && <Button variant="danger" busy={reject.isPending} onClick={() => reject.mutate()}>{t('reject')}</Button>}
-      </div>
-    </BookingCard>
-  );
-}
+import type { Job } from './offers';
 
 export function Jobs() {
-  const t = useTranslations('cleaner');
-  const [scope, setScope] = useState<Scope>('available');
+  const t = useTranslations('staff');
+  const menu = useTranslations('menu');
+  const cleaner = useTranslations('cleaner');
+  const [scope, setScope] = useState<'mine' | 'history'>('mine');
   const query = useQuery({ queryKey: ['jobs', scope], queryFn: () => api<Job[]>(`/cleaner/jobs?scope=${scope}`), refetchInterval: 20_000 });
   return (
     <>
-      <PageHeader title={t('jobs')} />
-      <div role="tablist" aria-label={t('jobs')} className="mb-4 flex gap-2 overflow-x-auto">
-        {(['available', 'mine', 'history'] as const).map((s) => (
-          <button key={s} type="button" role="tab" aria-selected={scope === s} onClick={() => setScope(s)} className={`btn shrink-0 ${scope === s ? 'btn-primary' : 'btn-outline'}`}>{t(s)}</button>
-        ))}
-      </div>
+      <PageHeader title={menu('jobs')} subtitle={t('jobsLead')} />
+      <Tabs label={menu('jobs')} value={scope} onChange={setScope} items={[{ value: 'mine', label: t('tabActive') }, { value: 'history', label: t('tabHistory') }]} />
       <Query query={query}>
         {(jobs) =>
-          jobs.length === 0 ? <EmptyState title={t('noJobs')}>{scope === 'available' && <Link href="/cleaner/profile" className="btn btn-outline">{t('areas')}</Link>}</EmptyState> : (
-            <ul className="space-y-3">
-              {jobs.map((job) =>
-                scope === 'available'
-                  ? <Offer key={job.id} job={job} />
-                  : <BookingCard key={job.id} booking={job} earning={job.cleanerEarning} href={`/cleaner/job/?id=${job.id}`} />,
-              )}
-            </ul>
+          jobs.length === 0 ? (
+            <EmptyState title={cleaner('noJobs')}><Link href="/cleaner/offers" className="btn btn-outline">{menu('offers')}</Link></EmptyState>
+          ) : (
+            <ul className="grid gap-3 xl:grid-cols-2">{jobs.map((job) => <BookingCard key={job.id} booking={job} earning={job.cleanerEarning} href={`/cleaner/job/?id=${job.id}`} />)}</ul>
           )
         }
       </Query>

@@ -18,6 +18,6 @@ export function useBookingAction<T = void>(id: string, run: (input: T) => Promis
   return useMutation({
     mutationFn: run,
     onSettled: () =>
-      Promise.all(['booking', 'bookings', 'jobs', 'admin-bookings', 'candidates'].map((key) => queryClient.invalidateQueries({ queryKey: key === 'booking' ? [key, id] : [key] }))),
+      Promise.all(['booking', 'bookings', 'jobs', 'admin-bookings', 'candidates', 'dashboard', 'conversations', 'payments', 'my-reviews'].map((key) => queryClient.invalidateQueries({ queryKey: key === 'booking' ? [key, id] : [key] }))),
   });
 }

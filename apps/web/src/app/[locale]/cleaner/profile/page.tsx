@@ -1,8 +1,8 @@
 import { pageTitle } from '@/lib/metadata';
-import { CleanerSettings } from '@/features/cleaner/settings';
+import { CleanerProfilePage } from '@/features/cleaner/profile';
 
-export const generateMetadata = pageTitle('cleaner', 'profile');
+export const generateMetadata = pageTitle('menu', 'profile');
 
 export default function Page() {
-  return <CleanerSettings />;
+  return <CleanerProfilePage />;
 }

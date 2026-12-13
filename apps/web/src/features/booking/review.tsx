@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ErrorAlert } from '@/components/ui/feedback';
+import { useToast } from '@/components/ui/toast';
 import { TextArea } from '@/components/ui/form';
 import { api } from '@/lib/api';
 import { useBookingAction } from './use-booking';
@@ -17,9 +18,15 @@ const Stars = ({ n }: { n: number }) => (
 
 export function Review({ booking, isCustomer }: { booking: BookingDetail; isCustomer: boolean }) {
   const t = useTranslations('booking');
+  const cust = useTranslations('cust');
+  const toast = useToast();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
-  const send = useBookingAction(booking.id, () => api(`/bookings/${booking.id}/review`, { method: 'POST', body: { rating, comment } }));
+  const [publishConsent, setPublishConsent] = useState(false);
+  const send = useBookingAction(booking.id, async () => {
+    await api(`/bookings/${booking.id}/review`, { method: 'POST', body: { rating, comment, publishConsent } });
+    toast(cust('reviewSaved'));
+  });
 
   if (booking.review) {
     return (
@@ -48,6 +55,10 @@ export function Review({ booking, isCustomer }: { booking: BookingDetail; isCust
         </div>
       </fieldset>
       <TextArea label={t('comment')} optional value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} />
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-emerald-800" checked={publishConsent} onChange={(e) => setPublishConsent(e.target.checked)} />
+        <span>{cust('publishConsent')}</span>
+      </label>
       <ErrorAlert error={send.error} />
       <Button type="submit" busy={send.isPending} disabled={rating === 0}>{t('sendReview')}</Button>
     </form>

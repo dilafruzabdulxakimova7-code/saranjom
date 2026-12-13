@@ -8,7 +8,7 @@ export const menuUz = {
     applications: 'Arizalar', services: 'Xizmatlar', pricing: 'Narxlar', complaints: 'Shikoyatlar', ratingsAdmin: 'Sharhlar', chats: 'Chat nazorati',
     inbox: 'Murojaatlar', announcements: 'E’lon yuborish', analytics: 'Analitika', audit: 'Audit jurnali', settings: 'Sozlamalar',
     groupWork: 'Ish', groupAccount: 'Hisob', groupPeople: 'Odamlar', groupCatalog: 'Katalog', groupControl: 'Nazorat', groupSystem: 'Tizim',
-    customerArea: 'Mijoz kabineti', cleanerArea: 'Tozalovchi paneli', adminArea: 'Boshqaruv markazi',
+    customerArea: 'Mijoz kabineti', tabHome: 'Asosiy', tabOrders: 'Buyurtmalar', tabNew: 'Buyurtma', tabOffers: 'Takliflar', cleanerArea: 'Tozalovchi paneli', adminArea: 'Boshqaruv markazi',
   },
 };
 
@@ -21,6 +21,6 @@ export const menuRu: typeof menuUz = {
     applications: 'Анкеты', services: 'Услуги', pricing: 'Цены', complaints: 'Жалобы', ratingsAdmin: 'Отзывы', chats: 'Контроль чатов',
     inbox: 'Обращения', announcements: 'Объявления', analytics: 'Аналитика', audit: 'Журнал действий', settings: 'Настройки',
     groupWork: 'Работа', groupAccount: 'Аккаунт', groupPeople: 'Люди', groupCatalog: 'Каталог', groupControl: 'Контроль', groupSystem: 'Система',
-    customerArea: 'Кабинет клиента', cleanerArea: 'Панель клинера', adminArea: 'Центр управления',
+    customerArea: 'Кабинет клиента', tabHome: 'Главная', tabOrders: 'Заказы', tabNew: 'Заказать', tabOffers: 'Новые', cleanerArea: 'Панель клинера', adminArea: 'Центр управления',
   },
 };

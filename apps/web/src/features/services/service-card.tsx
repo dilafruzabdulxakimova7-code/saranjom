@@ -4,6 +4,7 @@ import { ArrowUpRight, Clock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/components/link';
 import { Photo } from '@/components/ui/photo';
+import { FavoriteButton } from '@/features/favorites/favorite-button';
 import { type PhotoKey, photos } from '@/lib/photos';
 import { useFormat, useLocalized } from '@/lib/format';
 
@@ -37,6 +38,7 @@ export function ServiceCard({ service, featured = false, sizes }: { service: Ser
         <span className="chip absolute left-3 top-3 bg-white/92 text-emerald-900 shadow-xs">
           <Clock className="size-3.5" aria-hidden />{t('hours', { hours: startingHours(service) })}
         </span>
+        <FavoriteButton slug={service.slug} name={name(service)} className="absolute right-3 top-3 z-10" />
       </div>
       <div className={`flex flex-col gap-2 p-5 ${featured ? '' : 'flex-1'}`}>
         <h3 className={featured ? 'text-2xl' : 'text-lg'}>{name(service)}</h3>

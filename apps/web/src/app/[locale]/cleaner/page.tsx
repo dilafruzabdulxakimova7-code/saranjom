@@ -1,8 +1,8 @@
 import { pageTitle } from '@/lib/metadata';
-import { Jobs } from '@/features/cleaner/jobs';
+import { CleanerHome } from '@/features/cleaner/dashboard';
 
-export const generateMetadata = pageTitle('cleaner', 'jobs');
+export const generateMetadata = pageTitle('menu', 'dashboard');
 
 export default function Page() {
-  return <Jobs />;
+  return <CleanerHome />;
 }

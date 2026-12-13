@@ -10,6 +10,7 @@ import { TextArea, TextField } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/page';
 import { Query } from '@/components/ui/query';
 import { useAuth } from '@/features/auth/auth-provider';
+import { DocumentsPanel } from '@/features/documents/documents-panel';
 import { api } from '@/lib/api';
 import { AreaPicker } from './area-picker';
 
@@ -19,6 +20,7 @@ export function ApplicationPage() {
   const t = useTranslations('apply');
   const account = useTranslations('account');
   const nav = useTranslations('nav');
+  const staff = useTranslations('staff');
   const errors = useTranslations('errors');
   const { profile } = useAuth();
   const queryClient = useQueryClient();
@@ -56,7 +58,11 @@ export function ApplicationPage() {
       <Query query={query} rows={1}>
         {({ application }) =>
           application?.status === 'pending' ? (
-            <Alert tone="info">{t('pending')}</Alert>
+            <div className="space-y-4">
+              <Alert tone="info">{t('pending')}</Alert>
+              <p className="text-muted">{staff('documentsLead')}</p>
+              <DocumentsPanel />
+            </div>
           ) : (
             <form onSubmit={submit} noValidate className="card space-y-4">
               {application?.status === 'rejected' && (

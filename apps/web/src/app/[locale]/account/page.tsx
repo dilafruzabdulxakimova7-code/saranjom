@@ -1,8 +1,8 @@
 import { pageTitle } from '@/lib/metadata';
-import { MyBookings } from '@/features/account/bookings';
+import { CustomerHome } from '@/features/account/dashboard';
 
-export const generateMetadata = pageTitle('account', 'bookings');
+export const generateMetadata = pageTitle('menu', 'dashboard');
 
 export default function Page() {
-  return <MyBookings />;
+  return <CustomerHome />;
 }

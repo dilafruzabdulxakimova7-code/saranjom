@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Locale } from '@saranjom/shared';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useEffect, useState } from 'react';
+import { ToastProvider } from '@/components/ui/toast';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Pwa } from '@/features/pwa/pwa';
 import { ApiError } from '@/lib/api';
@@ -28,7 +29,7 @@ export function Providers({ locale, children }: { locale: Locale; children: Reac
     <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]} timeZone="Asia/Tashkent">
       <QueryClientProvider client={client}>
         <AuthProvider>
-          {children}
+          <ToastProvider>{children}</ToastProvider>
           <Pwa />
         </AuthProvider>
       </QueryClientProvider>

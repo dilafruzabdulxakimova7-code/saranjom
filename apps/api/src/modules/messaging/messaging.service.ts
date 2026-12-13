@@ -58,6 +58,12 @@ export class MessagingService {
        on conflict (booking_id, user_id) do update set last_read_id = greatest(message_reads.last_read_id, excluded.last_read_id), updated_at = now()`,
       [bookingId, user.id, lastId],
     );
+    // Reading the chat also reads the notices about it.
+    await this.db.query(
+      `update public.notifications set read_at = now()
+       where user_id = $1 and read_at is null and type = 'message' and data->>'bookingId' = $2`,
+      [user.id, bookingId],
+    );
   }
 
   async conversations(user: AuthUser) {

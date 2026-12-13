@@ -191,6 +191,8 @@ describe('favourites, chat, payments and admin records', () => {
     await http(app, stranger).post(`/bookings/${booking.id}/messages/read`, { lastId: sent.id }).expect(404);
     await http(app, customer).post(`/bookings/${booking.id}/messages/read`, { lastId: sent.id }).expect(204);
     expect(await inbox(customer)).toMatchObject({ unread: 0 });
+    const notices = (await http(app, customer).get('/notifications').expect(200)).body.items;
+    expect(notices.filter((n: { type: string; data: { bookingId: string }; readAt: string | null }) => n.type === 'message' && n.data.bookingId === booking.id && !n.readAt)).toEqual([]);
 
     expect(await inbox(admin)).toMatchObject({ peer: 'Test customer ↔ Test cleaner' });
     await http(app, admin).get(`/bookings/${booking.id}/messages`).expect(200);
