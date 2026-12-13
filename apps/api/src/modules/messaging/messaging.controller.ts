@@ -1,7 +1,7 @@
-import { Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { type MessageInput, messageSchema } from '@saranjom/shared';
+import { markReadSchema, type MessageInput, messageSchema } from '@saranjom/shared';
 import { type AuthUser, CurrentUser } from '../../common/auth.js';
 import { ApiZod, ZBody } from '../../common/zod.js';
 import { MessagingService } from './messaging.service.js';
@@ -15,6 +15,13 @@ export class MessagingController {
   @Get()
   list(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Query('after') after?: string) {
     return this.messaging.list(user, id, Number.parseInt(after ?? '', 10) || 0);
+  }
+
+  @Post('read')
+  @HttpCode(204)
+  @ApiZod(markReadSchema)
+  async read(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @ZBody(markReadSchema) body: { lastId: number }) {
+    await this.messaging.markRead(user, id, body.lastId);
   }
 
   @Post()

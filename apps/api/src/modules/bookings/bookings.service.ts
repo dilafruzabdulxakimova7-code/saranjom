@@ -16,9 +16,21 @@ import { badRequest, conflict, forbidden, notFound } from '../../common/errors.j
 import { PAGE_SIZE } from '../../common/zod.js';
 import { SettingsService } from '../catalog/settings.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { BOOKING_SELECT, type BookingRow, present } from './booking.queries.js';
+import { BOOKING_SELECT, type BookingRow, bookingSelect, offersService, present } from './booking.queries.js';
 
 const MAX_OPEN_BOOKINGS = 10;
+
+export interface AdminBookingFilter {
+  status?: BookingStatus;
+  q?: string;
+  page: number;
+  areaId?: string;
+  serviceId?: string;
+  userId?: string;
+  from?: string;
+  to?: string;
+  sort?: 'created' | 'scheduled';
+}
 
 @Injectable()
 export class BookingsService {
@@ -39,9 +51,9 @@ export class BookingsService {
     const commission = await this.settings.commissionPercent();
 
     const id = await this.db.tx(async (tx) => {
-      const service = await tx.one<Record<string, number> & { id: string }>(
+      const service = await tx.one<Record<string, number> & { id: string; checklist: { uz: string; ru: string }[] }>(
         `select id, base_price as "basePrice", price_per_room as "pricePerRoom", price_per_bathroom as "pricePerBathroom",
-                base_minutes as "baseMinutes", minutes_per_room as "minutesPerRoom", minutes_per_bathroom as "minutesPerBathroom"
+                base_minutes as "baseMinutes", minutes_per_room as "minutesPerRoom", minutes_per_bathroom as "minutesPerBathroom", checklist
          from public.services where slug = $1 and is_active`,
         [input.serviceSlug],
       );
@@ -80,8 +92,8 @@ export class BookingsService {
       const { area_id, surcharge: _, ...snapshot } = address;
       const inserted = await tx.one<{ id: string; number: number }>(
         `insert into public.bookings (customer_id, service_id, area_id, address_snapshot, rooms, bathrooms, extras, scheduled_at, ends_at,
-           duration_minutes, price_total, price_breakdown, cleaner_earning, payment_method, note, idempotency_key)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+           duration_minutes, price_total, price_breakdown, cleaner_earning, payment_method, note, idempotency_key, checklist)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
          on conflict (customer_id, idempotency_key) do nothing returning id, number`,
         [
           user.id, service.id, area_id, JSON.stringify(snapshot), input.rooms, input.bathrooms,
@@ -89,6 +101,8 @@ export class BookingsService {
           new Date(scheduledAt.getTime() + quote.durationMinutes * 60_000), quote.durationMinutes, quote.total,
           JSON.stringify(quote.lines), Math.round((quote.total * (100 - commission)) / 100), input.paymentMethod, input.note,
           input.idempotencyKey,
+          // Copied so later catalog edits do not change what this order promised.
+          JSON.stringify(service.checklist.map((task) => ({ ...task, done: false }))),
         ],
       );
       // A concurrent request with the same key won the race.
@@ -104,8 +118,8 @@ export class BookingsService {
         `select c.user_id as id from public.cleaner_profiles c
          join public.cleaner_areas ca on ca.cleaner_id = c.user_id and ca.area_id = $1
          join public.profiles p on p.id = c.user_id and p.role = 'cleaner' and not p.is_blocked
-         where c.is_available and c.user_id <> $2 limit 100`,
-        [area_id, user.id],
+         where c.is_available and c.user_id <> $2 and ${offersService('c.user_id', '$3')} limit 100`,
+        [area_id, user.id, service.id],
       );
       await this.notifications.notify(tx, cleaners.map((c) => c.id), 'job_available', data);
       return inserted.id;
@@ -118,10 +132,12 @@ export class BookingsService {
     return row?.id ?? null;
   }
 
-  async listForCustomer(user: AuthUser, page: number) {
+  async listForCustomer(user: AuthUser, page: number, group?: 'active' | 'completed' | 'cancelled') {
+    const statuses = group && { active: ['pending', 'accepted', 'in_progress'], completed: ['completed'], cancelled: ['cancelled'] }[group];
     const rows = await this.db.query<BookingRow>(
-      `${BOOKING_SELECT} where b.customer_id = $1 order by b.scheduled_at desc limit $2 offset $3`,
-      [user.id, PAGE_SIZE, (page - 1) * PAGE_SIZE],
+      `${bookingSelect('count(*) over() as total_count')} where b.customer_id = $1 and ($4::text[] is null or b.status::text = any($4))
+       order by b.scheduled_at desc limit $2 offset $3`,
+      [user.id, PAGE_SIZE, (page - 1) * PAGE_SIZE, statuses ?? null],
     );
     return rows.map((r) => present(r, { id: user.id, role: 'customer' }));
   }
@@ -129,23 +145,34 @@ export class BookingsService {
   async listForCleaner(user: AuthUser, scope: 'available' | 'mine' | 'history') {
     const where = {
       available: `b.status = 'pending' and b.scheduled_at > now() and b.customer_id <> $1
-                  and (b.cleaner_id = $1 or (b.cleaner_id is null and b.area_id in (select area_id from public.cleaner_areas where cleaner_id = $1)))
+                  and (b.cleaner_id = $1 or (b.cleaner_id is null and b.area_id in (select area_id from public.cleaner_areas where cleaner_id = $1)
+                       and ${offersService('$1', 'b.service_id')}))
                   order by b.cleaner_id nulls last, b.scheduled_at`,
       mine: `b.cleaner_id = $1 and b.status in ('accepted', 'in_progress') order by b.scheduled_at`,
       history: `b.cleaner_id = $1 and b.status in ('completed', 'cancelled') order by b.scheduled_at desc`,
     }[scope];
-    const rows = await this.db.query<BookingRow>(`${BOOKING_SELECT} where ${where} limit 100`, [user.id]);
+    // Marks jobs that overlap one the cleaner already holds, so the app can say why they cannot be taken.
+    const clash = `exists (select 1 from public.bookings o where o.cleaner_id = $1 and o.id <> b.id and o.status in ('accepted', 'in_progress')
+      and tstzrange(o.scheduled_at, o.ends_at) && tstzrange(b.scheduled_at, b.ends_at)) as has_conflict`;
+    const select = scope === 'available' ? bookingSelect(clash) : BOOKING_SELECT;
+    const rows = await this.db.query<BookingRow>(`${select} where ${where} limit 100`, [user.id]);
     return rows.map((r) => present(r, user));
   }
 
-  async adminList(user: AuthUser, filter: { status?: BookingStatus; q?: string; page: number }) {
+  async adminList(user: AuthUser, filter: AdminBookingFilter) {
     const rows = await this.db.query<BookingRow>(
-      `${BOOKING_SELECT}
+      `${bookingSelect('count(*) over() as total_count, cu.full_name as customer_name, cl.full_name as cleaner_name')}
        left join public.profiles cu on cu.id = b.customer_id
+       left join public.profiles cl on cl.id = b.cleaner_id
        where ($1::public.booking_status is null or b.status = $1)
          and ($2::text is null or b.number::text = $2 or cu.full_name ilike '%' || $2 || '%')
-       order by b.created_at desc limit $3 offset $4`,
-      [filter.status ?? null, filter.q || null, PAGE_SIZE, (filter.page - 1) * PAGE_SIZE],
+         and ($3::uuid is null or b.area_id = $3) and ($4::uuid is null or b.service_id = $4)
+         and ($5::date is null or (b.scheduled_at at time zone 'Asia/Tashkent')::date >= $5)
+         and ($6::date is null or (b.scheduled_at at time zone 'Asia/Tashkent')::date <= $6)
+         and ($7::uuid is null or b.customer_id = $7 or b.cleaner_id = $7)
+       order by ${filter.sort === 'scheduled' ? 'b.scheduled_at' : 'b.created_at desc'} limit $8 offset $9`,
+      [filter.status ?? null, filter.q || null, filter.areaId ?? null, filter.serviceId ?? null, filter.from ?? null, filter.to ?? null,
+        filter.userId ?? null, PAGE_SIZE, (filter.page - 1) * PAGE_SIZE],
     );
     return rows.map((r) => present(r, user));
   }
@@ -211,7 +238,8 @@ export class BookingsService {
       const booking = await tx.one<BookingRow>(
         `update public.bookings set status = 'accepted', cleaner_id = $2, accepted_at = now()
          where id = $1 and status = 'pending' and customer_id <> $2 and scheduled_at > now()
-           and (cleaner_id = $2 or (cleaner_id is null and area_id in (select area_id from public.cleaner_areas where cleaner_id = $2)))
+           and (cleaner_id = $2 or (cleaner_id is null and area_id in (select area_id from public.cleaner_areas where cleaner_id = $2)
+                and ${offersService('$2', 'bookings.service_id')}))
          returning id, number, customer_id`,
         [id, user.id],
       );
@@ -241,11 +269,40 @@ export class BookingsService {
     return this.advance(user, id, 'start');
   }
 
-  async complete(user: AuthUser, id: string) {
-    return this.advance(user, id, 'complete');
+  async complete(user: AuthUser, id: string, report: string | null = null) {
+    return this.advance(user, id, 'complete', report);
   }
 
-  private async advance(user: AuthUser, id: string, action: 'start' | 'complete') {
+  /** The cleaner ticks tasks off while working; the customer sees the same list. */
+  async setTask(user: AuthUser, id: string, index: number, done: boolean) {
+    const row = await this.db.one<{ checklist: unknown }>(
+      `update public.bookings set checklist = jsonb_set(checklist, array[($3::int)::text, 'done'], to_jsonb($4::boolean))
+       where id = $1 and cleaner_id = $2 and status = 'in_progress' and jsonb_array_length(checklist) > $3::int
+       returning checklist`,
+      [id, user.id, index, done],
+    );
+    if (!row) throw conflict('invalid_state');
+    return row;
+  }
+
+  /** The customer accepts the finished work; this closes the order. */
+  async confirm(user: AuthUser, id: string) {
+    await this.db.tx(async (tx) => {
+      const booking = await tx.one<{ status: string; cleaner_id: string; number: number; confirmed_at: Date | null }>(
+        'select status, cleaner_id, number, confirmed_at from public.bookings where id = $1 and customer_id = $2 for update',
+        [id, user.id],
+      );
+      if (!booking) throw notFound();
+      if (booking.status !== 'completed') throw conflict('invalid_state', { status: booking.status });
+      if (booking.confirmed_at) throw conflict('already_confirmed');
+      await tx.query('update public.bookings set confirmed_at = now() where id = $1', [id]);
+      await this.event(tx, id, user.id, 'confirmed');
+      await this.notifications.notify(tx, [booking.cleaner_id], 'booking_confirmed', { bookingId: id, number: booking.number });
+    });
+    return this.detail(user, id);
+  }
+
+  private async advance(user: AuthUser, id: string, action: 'start' | 'complete', report: string | null = null) {
     await this.db.tx(async (tx) => {
       await this.lockSchedule(tx, user.id);
       const booking = await this.lock(tx, id);
@@ -258,7 +315,11 @@ export class BookingsService {
       const photo = await tx.one('select 1 from public.booking_photos where booking_id = $1 and kind = $2 limit 1', [id, kind]);
       if (!photo) throw conflict(`${kind}_photo_required`);
 
-      await tx.query(`update public.bookings set status = $2, ${action === 'start' ? 'started_at' : 'completed_at'} = now() where id = $1`, [id, status]);
+      await tx.query(
+        `update public.bookings set status = $2, ${action === 'start' ? 'started_at' : 'completed_at'} = now(),
+           completion_report = coalesce($3, completion_report) where id = $1`,
+        [id, status, report],
+      );
       if (action === 'complete' && booking.payment_method === 'cash') {
         await tx.query(`insert into public.payments (booking_id, provider, amount, status) values ($1, 'cash', $2, 'paid') on conflict do nothing`, [id, booking.price_total]);
       }
@@ -275,6 +336,7 @@ export class BookingsService {
     return this.db.query(
       `select p.id, p.full_name as "fullName", p.phone, c.rating_avg as "ratingAvg", c.rating_count as "ratingCount",
          c.is_available as "isAvailable",
+         ${offersService('c.user_id', 'b.service_id')} as "doesService",
          exists (select 1 from public.cleaner_schedule w where w.cleaner_id = c.user_id
            and w.weekday = extract(dow from b.scheduled_at at time zone 'Asia/Tashkent')
            and w.start_time <= (b.scheduled_at at time zone 'Asia/Tashkent')::time
@@ -295,8 +357,9 @@ export class BookingsService {
     await this.db.tx(async (tx) => {
       const booking = await this.lock(tx, id);
       if (!booking) throw notFound();
-      this.assertTransition('assign', booking.status, 'admin');
+      const next = this.assertTransition('assign', booking.status, 'admin');
       if (booking.customer_id === cleanerId) throw forbidden();
+      if (next === 'in_progress' && booking.cleaner_id === cleanerId) throw conflict('already_assigned');
       const cleaner = await tx.one(
         `select 1 from public.cleaner_profiles c join public.profiles p on p.id = c.user_id
          where c.user_id = $1 and p.role = 'cleaner' and not p.is_blocked`,
@@ -310,12 +373,17 @@ export class BookingsService {
       );
       if (clash) throw conflict('schedule_conflict');
 
-      await tx.query(`update public.bookings set status = 'pending', cleaner_id = $2, accepted_at = null where id = $1`, [id, cleanerId]);
+      // Work already under way stays under way; otherwise the new cleaner still has to accept.
+      await tx.query(
+        `update public.bookings set status = $3::public.booking_status, cleaner_id = $2,
+           accepted_at = case when $3::public.booking_status = 'in_progress' then now() end where id = $1`,
+        [id, cleanerId, next],
+      );
       await this.event(tx, id, admin.id, 'assigned');
       await audit(tx, admin.id, 'booking.assign', 'booking', id, { cleanerId, previous: booking.cleaner_id });
       const data = { bookingId: id, number: booking.number };
       await this.notifications.notify(tx, [cleanerId], 'job_offered', data);
-      if (booking.status === 'accepted') await this.notifications.notify(tx, [booking.cleaner_id, booking.customer_id], 'booking_released', data);
+      if (booking.status !== 'pending') await this.notifications.notify(tx, [booking.cleaner_id, booking.customer_id], 'booking_released', data);
     });
     return this.detail(admin, id);
   }

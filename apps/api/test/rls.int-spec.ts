@@ -22,7 +22,7 @@ afterAll(async () => {
 const PRIVATE_TABLES = [
   'profiles', 'addresses', 'bookings', 'messages', 'notifications', 'booking_events', 'booking_photos', 'reviews', 'complaints',
   'cleaner_profiles', 'cleaner_applications', 'cleaner_areas', 'cleaner_schedule', 'payments', 'payment_events',
-  'push_subscriptions', 'contact_messages', 'audit_logs',
+  'push_subscriptions', 'contact_messages', 'audit_logs', 'favorite_services', 'cleaner_services', 'cleaner_documents', 'message_reads',
 ];
 
 describe('row level security', () => {

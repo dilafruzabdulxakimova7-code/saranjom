@@ -6,7 +6,7 @@ import {
 } from '@saranjom/shared';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser, Roles } from '../../common/auth.js';
-import { ApiZod, ZBody, ZQuery } from '../../common/zod.js';
+import { ApiZod, pageSchema, ZBody, ZQuery } from '../../common/zod.js';
 import { CleanersService } from './cleaners.service.js';
 
 const statusSchema = z.object({ status: z.enum(['pending', 'approved', 'rejected']).default('pending') });
@@ -52,6 +52,12 @@ export class CleanersController {
   @Get('cleaner/earnings')
   earnings(@CurrentUser() user: AuthUser) {
     return this.cleaners.earnings(user);
+  }
+
+  @Roles('admin')
+  @Get('admin/cleaners')
+  cleanersList(@ZQuery(pageSchema) query: z.infer<typeof pageSchema>) {
+    return this.cleaners.list(query.q, query.page);
   }
 
   @Roles('admin')

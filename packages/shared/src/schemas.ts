@@ -71,6 +71,10 @@ export const cleanerSettingsSchema = z.strictObject({
   experienceYears: z.number().int().min(0).max(60),
   isAvailable: z.boolean(),
   areaIds: z.array(uuidSchema).min(1).max(20).refine(unique, 'duplicate'),
+  /** Empty means every service. Omitted keeps the current choice. */
+  serviceIds: z.array(uuidSchema).max(50).refine(unique, 'duplicate').optional(),
+  /** Consent to appear on the public site. */
+  showPublicly: z.boolean().optional(),
 });
 
 const hhmm = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
@@ -86,7 +90,16 @@ export const scheduleSchema = z.strictObject({
 });
 
 export const messageSchema = z.strictObject({ body: text(1, 2000), clientMessageId: uuidSchema });
-export const reviewSchema = z.strictObject({ rating: z.number().int().min(1).max(5), comment: optionalText(1000) });
+export const reviewSchema = z.strictObject({
+  rating: z.number().int().min(1).max(5),
+  comment: optionalText(1000),
+  publishConsent: z.boolean().default(false),
+});
+export const moderateReviewSchema = z.strictObject({ isHidden: z.boolean().optional(), isFeatured: z.boolean().optional() });
+export const checklistSchema = z.strictObject({ index: z.number().int().min(0).max(99), done: z.boolean() });
+export const completeJobSchema = z.strictObject({ report: optionalText(1000).optional() });
+export const markReadSchema = z.strictObject({ lastId: z.number().int().min(0) });
+export const reviewDocumentSchema = z.strictObject({ decision: z.enum(['approve', 'reject']), note: optionalText(500) });
 export const complaintSchema = z.strictObject({ subject: text(3, 120), body: text(10, 2000) });
 export const resolveComplaintSchema = z.strictObject({
   status: z.enum(['in_review', 'resolved', 'rejected']),
@@ -117,6 +130,8 @@ export const serviceInputSchema = z.strictObject({
   minutesPerBathroom: z.number().int().min(0).max(240),
   isActive: z.boolean(),
   sort: z.number().int().min(0).max(10_000),
+  imageKey: z.string().regex(/^[A-Za-z]{2,40}$/).nullable().optional(),
+  checklist: z.array(z.strictObject({ uz: text(2, 120), ru: text(2, 120) })).max(30).optional(),
 });
 
 export const extraInputSchema = z.strictObject({
@@ -181,5 +196,9 @@ export type ServiceInput = z.infer<typeof serviceInputSchema>;
 export type ExtraInput = z.infer<typeof extraInputSchema>;
 export type AreaInput = z.infer<typeof areaInputSchema>;
 export type SettingsInput = z.infer<typeof settingsSchema>;
+export type ModerateReviewInput = z.infer<typeof moderateReviewSchema>;
+export type ChecklistInput = z.infer<typeof checklistSchema>;
+export type CompleteJobInput = z.infer<typeof completeJobSchema>;
+export type ReviewDocumentInput = z.infer<typeof reviewDocumentSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 export type AnnouncementInput = z.infer<typeof announcementSchema>;

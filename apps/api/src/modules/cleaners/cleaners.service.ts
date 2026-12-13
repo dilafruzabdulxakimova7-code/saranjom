@@ -5,6 +5,7 @@ import type { AuthUser } from '../../common/auth.js';
 import { camel, camelAll } from '../../common/case.js';
 import { Db, type Tx } from '../../common/db.js';
 import { badRequest, conflict, notFound } from '../../common/errors.js';
+import { PAGE_SIZE } from '../../common/zod.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 
 @Injectable()
@@ -93,12 +94,13 @@ export class CleanersService {
 
   async profile(user: AuthUser) {
     const profile = await this.db.one<Record<string, unknown>>(
-      'select bio, experience_years, is_available, rating_avg, rating_count from public.cleaner_profiles where user_id = $1',
+      'select bio, experience_years, is_available, show_publicly, rating_avg, rating_count from public.cleaner_profiles where user_id = $1',
       [user.id],
     );
     if (!profile) throw notFound();
-    const [areas, schedule, reviews] = await Promise.all([
+    const [areas, services, schedule, reviews] = await Promise.all([
       this.db.query<{ area_id: string }>('select area_id from public.cleaner_areas where cleaner_id = $1', [user.id]),
+      this.db.query<{ service_id: string }>('select service_id from public.cleaner_services where cleaner_id = $1', [user.id]),
       this.db.query(
         `select weekday, to_char(start_time, 'HH24:MI') as "startTime", to_char(end_time, 'HH24:MI') as "endTime"
          from public.cleaner_schedule where cleaner_id = $1 order by weekday`,
@@ -106,18 +108,33 @@ export class CleanersService {
       ),
       this.db.query('select rating, comment, created_at from public.reviews where cleaner_id = $1 and not is_hidden order by created_at desc limit 20', [user.id]),
     ]);
-    return { ...camel(profile), areaIds: areas.map((a) => a.area_id), schedule, reviews: camelAll(reviews) };
+    return {
+      ...camel(profile),
+      areaIds: areas.map((a) => a.area_id),
+      serviceIds: services.map((s) => s.service_id),
+      schedule,
+      reviews: camelAll(reviews),
+    };
   }
 
   async updateProfile(user: AuthUser, input: CleanerSettingsInput) {
     await this.db.tx(async (tx) => {
       await this.assertAreas(tx, input.areaIds);
       const row = await tx.one(
-        'update public.cleaner_profiles set bio = $2, experience_years = $3, is_available = $4 where user_id = $1 returning user_id',
-        [user.id, input.bio, input.experienceYears, input.isAvailable],
+        `update public.cleaner_profiles set bio = $2, experience_years = $3, is_available = $4, show_publicly = coalesce($5, show_publicly)
+         where user_id = $1 returning user_id`,
+        [user.id, input.bio, input.experienceYears, input.isAvailable, input.showPublicly ?? null],
       );
       if (!row) throw notFound();
       await this.setAreas(tx, user.id, input.areaIds);
+      if (input.serviceIds) {
+        await tx.query('delete from public.cleaner_services where cleaner_id = $1', [user.id]);
+        const added = await tx.query(
+          'insert into public.cleaner_services (cleaner_id, service_id) select $1, id from public.services where id = any($2::uuid[]) returning service_id',
+          [user.id, input.serviceIds],
+        );
+        if (added.length !== input.serviceIds.length) throw badRequest('invalid_reference');
+      }
     });
     return this.profile(user);
   }
@@ -132,6 +149,29 @@ export class CleanersService {
       }
     });
     return this.profile(user);
+  }
+
+  /** Every cleaner with the numbers an admin needs to manage them. */
+  async list(q: string | undefined, page: number) {
+    return camelAll(
+      await this.db.query(
+        `select p.id, p.full_name, u.email, p.phone, p.is_blocked, c.is_available, c.show_publicly, c.experience_years,
+           c.rating_avg, c.rating_count,
+           (select count(*) from public.bookings b where b.cleaner_id = p.id and b.status in ('accepted', 'in_progress')) as active_jobs,
+           (select count(*) from public.bookings b where b.cleaner_id = p.id and b.status = 'completed') as completed_jobs,
+           (select coalesce(sum(b.cleaner_earning), 0)::bigint from public.bookings b where b.cleaner_id = p.id and b.status = 'completed') as earned,
+           (select coalesce(jsonb_agg(jsonb_build_object('nameUz', a.name_uz, 'nameRu', a.name_ru) order by a.sort, a.name_uz), '[]')
+              from public.cleaner_areas ca join public.areas a on a.id = ca.area_id where ca.cleaner_id = p.id) as areas,
+           count(*) over() as total_count
+         from public.profiles p
+         join auth.users u on u.id = p.id
+         join public.cleaner_profiles c on c.user_id = p.id
+         where p.role = 'cleaner'
+           and ($1::text is null or p.full_name ilike '%' || $1 || '%' or u.email ilike '%' || $1 || '%' or p.phone like '%' || $1 || '%')
+         order by p.is_blocked, c.rating_avg desc, p.full_name limit $2 offset $3`,
+        [q || null, PAGE_SIZE, (page - 1) * PAGE_SIZE],
+      ),
+    );
   }
 
   async earnings(user: AuthUser) {

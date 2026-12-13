@@ -11,6 +11,9 @@ export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'cancel
 export type ApplicationStatus = 'pending' | 'approved' | 'rejected';
 export type ComplaintStatus = 'open' | 'in_review' | 'resolved' | 'rejected';
 export type PhotoKind = 'before' | 'after';
+export const DOCUMENT_KINDS = ['identity', 'certificate', 'other'] as const;
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+export type DocumentStatus = 'pending' | 'approved' | 'rejected';
 export type Locale = 'uz' | 'ru';
 
 export interface BookingRulesConfig {
@@ -127,6 +130,8 @@ export interface Booking {
   paymentStatus: PaymentStatus | null;
   note: string | null;
   createdAt: string;
+  /** When the customer accepted the finished work; the order is closed from then on. */
+  confirmedAt: string | null;
 }
 
 /** Contact and street details are only sent to the customer, the assigned cleaner and admins. */
@@ -139,8 +144,6 @@ export interface BookingDetail extends Booking {
   photos: { id: string; kind: PhotoKind; url: string; createdAt: string }[];
   review: { rating: number; comment: string | null } | null;
   cancelReason: string | null;
-  /** When the customer accepted the finished work; the order is closed from then on. */
-  confirmedAt: string | null;
   completionReport: string | null;
   checklist: ChecklistItem[];
 }
@@ -159,4 +162,107 @@ export interface Testimonial {
   name: string;
   rating: number;
   comment: string;
+}
+
+export interface CustomerDashboard {
+  counts: { total: number; active: number; completed: number; toConfirm: number };
+  /** Sum of completed orders. */
+  spent: number;
+  active: Booking[];
+  next: Booking | null;
+  favorites: string[];
+}
+
+export interface CleanerDashboard {
+  counts: { offers: number; accepted: number; completed: number };
+  earnings: { total: number; thisMonth: number };
+  rating: { avg: number; count: number };
+  isAvailable: boolean;
+  today: Booking[];
+  upcoming: Booking[];
+}
+
+export interface SeriesPoint {
+  key: string;
+  count: number;
+  total: number;
+}
+
+export interface AdminDashboard {
+  totals: {
+    customers: number; activeCleaners: number; pendingApplications: number; pendingDocuments: number;
+    today: number; pending: number; accepted: number; inProgress: number; completed: number; cancelled: number;
+    overdue: number; openComplaints: number; revenue: number; commission: number;
+  };
+  rating: { avg: number; count: number };
+  daily: SeriesPoint[];
+  weekly: SeriesPoint[];
+  monthly: SeriesPoint[];
+  byService: { nameUz: string; nameRu: string; count: number; total: number }[];
+  byArea: { nameUz: string; nameRu: string; count: number; total: number }[];
+}
+
+export interface Conversation {
+  bookingId: string;
+  number: number;
+  status: BookingStatus;
+  /** The other side for a participant; both names for an admin. */
+  peer: string;
+  lastBody: string;
+  lastAt: string;
+  lastId: number;
+  unread: number;
+}
+
+export interface PaymentRecord {
+  id: string;
+  bookingId: string;
+  number: number;
+  provider: string;
+  amount: number;
+  status: PaymentStatus;
+  createdAt: string;
+  customerName: string | null;
+}
+
+export interface ReviewRecord {
+  id: string;
+  bookingId: string;
+  number: number;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  isHidden: boolean;
+  isFeatured: boolean;
+  publishConsent: boolean;
+  customerName: string;
+  cleanerName: string;
+}
+
+export interface CleanerDocument {
+  id: string;
+  userId: string;
+  userName: string;
+  kind: DocumentKind;
+  status: DocumentStatus;
+  note: string | null;
+  createdAt: string;
+  url: string;
+}
+
+export interface AdminCleaner {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  isBlocked: boolean;
+  isAvailable: boolean;
+  showPublicly: boolean;
+  experienceYears: number;
+  ratingAvg: number;
+  ratingCount: number;
+  activeJobs: number;
+  completedJobs: number;
+  earned: number;
+  areas: { nameUz: string; nameRu: string }[];
 }

@@ -33,7 +33,8 @@ export class CatalogController {
   // Column names come from strict zod schemas, never from raw request keys.
   private async save(actor: AuthUser, table: Table, body: object, id?: string) {
     const columns = Object.keys(body).map(snake);
-    const values = Object.values(body);
+    // jsonb columns (the task list) must arrive as text, or pg would send a Postgres array.
+    const values = Object.values(body).map((v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v));
     const sql = id
       ? `update public.${table} set ${columns.map((c, i) => `${c} = $${i + 2}`).join(', ')} where id = $1 returning id`
       : `insert into public.${table} (${columns.join(', ')}) values (${columns.map((_, i) => `$${i + 1}`).join(', ')}) returning id`;

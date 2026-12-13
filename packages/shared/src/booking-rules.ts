@@ -36,7 +36,8 @@ const TRANSITIONS: Record<BookingAction, Partial<Record<Role, Partial<Record<Boo
     customer: { pending: 'cancelled', accepted: 'cancelled' },
     admin: { pending: 'cancelled', accepted: 'cancelled', in_progress: 'cancelled' },
   },
-  assign: { admin: { pending: 'pending', accepted: 'pending' } },
+  // A job in progress keeps its status: this is how an admin hands stuck work to another cleaner.
+  assign: { admin: { pending: 'pending', accepted: 'pending', in_progress: 'in_progress' } },
 };
 
 /** Returns the resulting status, or null when the role may not do this in the current status. */

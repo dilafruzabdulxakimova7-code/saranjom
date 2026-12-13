@@ -6,7 +6,10 @@ import { createUser, db, http, startApp } from './helpers.js';
 let app: NestExpressApplication;
 let routes: { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; url: string }[];
 
-const PUBLIC = ['get /health', 'get /health/ready', 'post /contact', 'post /payments/webhooks/{provider}'];
+const PUBLIC = [
+  'get /health', 'get /health/ready', 'post /contact', 'post /payments/webhooks/{provider}',
+  'get /public/cleaners', 'get /public/testimonials',
+];
 
 beforeAll(async () => {
   app = await startApp();

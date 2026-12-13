@@ -12,11 +12,14 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CleanersModule } from './modules/cleaners/cleaners.module.js';
 import { ComplaintsModule } from './modules/complaints/complaints.module.js';
 import { ContactModule } from './modules/contact/contact.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MessagingModule } from './modules/messaging/messaging.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ProfilesModule } from './modules/profiles/profiles.module.js';
+import { PublicModule } from './modules/public/public.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { UploadsModule } from './modules/uploads/uploads.module.js';
 
@@ -51,6 +54,9 @@ export class AppModule {
         PaymentsModule,
         AdminModule,
         ContactModule,
+        DashboardModule,
+        DocumentsModule,
+        PublicModule,
       ],
       providers: [
         TokenVerifier,

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { MessageInput } from '@saranjom/shared';
+import { audit } from '../../common/audit.js';
 import type { AuthUser } from '../../common/auth.js';
 import { camel, camelAll } from '../../common/case.js';
 import { Db } from '../../common/db.js';
@@ -43,7 +44,43 @@ export class MessagingService {
       `select * from (select ${COLUMNS} from public.messages where booking_id = $1 and id > $2 order by id desc limit 100) m order by id`,
       [bookingId, after],
     );
+    // Reading someone else's conversation is monitoring: it leaves a trace.
+    if (user.role === 'admin' && after === 0 && rows.length > 0 && chat.customer_id !== user.id && chat.cleaner_id !== user.id) {
+      await audit(this.db, user.id, 'chat.view', 'booking', bookingId);
+    }
     return { writable: chat.writable, items: camelAll(rows) };
+  }
+
+  async markRead(user: AuthUser, bookingId: string, lastId: number) {
+    await this.chat(user, bookingId);
+    await this.db.query(
+      `insert into public.message_reads (booking_id, user_id, last_read_id) values ($1, $2, $3)
+       on conflict (booking_id, user_id) do update set last_read_id = greatest(message_reads.last_read_id, excluded.last_read_id), updated_at = now()`,
+      [bookingId, user.id, lastId],
+    );
+  }
+
+  async conversations(user: AuthUser) {
+    const admin = user.role === 'admin';
+    const rows = await this.db.query(
+      `select b.id as booking_id, b.number, b.status,
+         case when $2 then cu.full_name || ' ↔ ' || coalesce(cl.full_name, '—')
+              when b.customer_id = $1 then coalesce(cl.full_name, '—') else cu.full_name end as peer,
+         coalesce(m.body, '') as last_body, coalesce(m.created_at, b.accepted_at, b.created_at) as last_at, coalesce(m.id, 0) as last_id,
+         case when $2 then 0 else (select count(*) from public.messages x
+           where x.booking_id = b.id and x.sender_id <> $1 and x.id > coalesce(r.last_read_id, 0)) end as unread
+       from public.bookings b
+       join public.profiles cu on cu.id = b.customer_id
+       left join public.profiles cl on cl.id = b.cleaner_id
+       left join public.message_reads r on r.booking_id = b.id and r.user_id = $1
+       left join lateral (select id, body, created_at from public.messages where booking_id = b.id order by id desc limit 1) m on true
+       where case when $2 then m.id is not null
+                  else (b.customer_id = $1 or (b.cleaner_id = $1 and b.status <> 'pending'))
+                       and (m.id is not null or b.status in ('accepted', 'in_progress')) end
+       order by coalesce(m.created_at, b.accepted_at, b.created_at) desc limit 100`,
+      [user.id, admin],
+    );
+    return camelAll(rows);
   }
 
   async send(user: AuthUser, bookingId: string, input: MessageInput) {

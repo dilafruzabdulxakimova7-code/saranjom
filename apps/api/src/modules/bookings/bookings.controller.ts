@@ -1,6 +1,9 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { assignSchema, BOOKING_STATUSES, cancelBookingSchema, createBookingSchema, type CreateBookingInput } from '@saranjom/shared';
+import {
+  assignSchema, BOOKING_STATUSES, cancelBookingSchema, type ChecklistInput, checklistSchema, type CompleteJobInput, completeJobSchema,
+  createBookingSchema, type CreateBookingInput,
+} from '@saranjom/shared';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser, Roles } from '../../common/auth.js';
 import { ApiZod, pageSchema, ZBody, ZQuery } from '../../common/zod.js';
@@ -8,7 +11,16 @@ import { PhotoUrls } from '../uploads/photo-urls.service.js';
 import { BookingsService } from './bookings.service.js';
 
 const scopeSchema = z.object({ scope: z.enum(['available', 'mine', 'history']).default('mine') });
-const adminListSchema = pageSchema.extend({ status: z.enum(BOOKING_STATUSES).optional() });
+const listSchema = pageSchema.extend({ group: z.enum(['active', 'completed', 'cancelled']).optional() });
+const adminListSchema = pageSchema.extend({
+  status: z.enum(BOOKING_STATUSES).optional(),
+  areaId: z.uuid().optional(),
+  serviceId: z.uuid().optional(),
+  userId: z.uuid().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  sort: z.enum(['created', 'scheduled']).optional(),
+});
 
 @ApiTags('bookings')
 @ApiBearerAuth()
@@ -26,8 +38,8 @@ export class BookingsController {
   }
 
   @Get('bookings')
-  mine(@CurrentUser() user: AuthUser, @Query('page') page?: string) {
-    return this.bookings.listForCustomer(user, pageSchema.parse({ page: page || 1 }).page);
+  mine(@CurrentUser() user: AuthUser, @ZQuery(listSchema) query: z.infer<typeof listSchema>) {
+    return this.bookings.listForCustomer(user, query.page, query.group);
   }
 
   @Get('bookings/:id')
@@ -40,6 +52,12 @@ export class BookingsController {
   @ApiZod(cancelBookingSchema)
   async cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @ZBody(cancelBookingSchema) body: { reason: string | null }) {
     return this.photos.attach(await this.bookings.cancel(user, id, body.reason));
+  }
+
+  @Post('bookings/:id/confirm')
+  @HttpCode(200)
+  async confirm(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.photos.attach(await this.bookings.confirm(user, id));
   }
 
   @Roles('cleaner')
@@ -72,8 +90,16 @@ export class BookingsController {
   @Roles('cleaner')
   @Post('cleaner/jobs/:id/complete')
   @HttpCode(200)
-  async complete(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.photos.attach(await this.bookings.complete(user, id));
+  @ApiZod(completeJobSchema)
+  async complete(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @ZBody(completeJobSchema) body: CompleteJobInput) {
+    return this.photos.attach(await this.bookings.complete(user, id, body.report ?? null));
+  }
+
+  @Roles('cleaner')
+  @Patch('cleaner/jobs/:id/checklist')
+  @ApiZod(checklistSchema)
+  setTask(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @ZBody(checklistSchema) body: ChecklistInput) {
+    return this.bookings.setTask(user, id, body.index, body.done);
   }
 
   @Roles('admin')

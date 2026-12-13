@@ -25,7 +25,10 @@ export class AdminController {
   @Get('users')
   async users(@ZQuery(usersSchema) query: z.infer<typeof usersSchema>) {
     const rows = await this.db.query(
-      `select p.id, u.email, p.full_name, p.phone, p.role, p.is_blocked, p.created_at, u.email_confirmed_at
+      `select p.id, u.email, p.full_name, p.phone, p.role, p.is_blocked, p.created_at, u.email_confirmed_at,
+         (select count(*) from public.bookings b where b.customer_id = p.id) as order_count,
+         (select coalesce(sum(b.price_total), 0)::bigint from public.bookings b where b.customer_id = p.id and b.status = 'completed') as spent,
+         count(*) over() as total_count
        from public.profiles p join auth.users u on u.id = p.id
        where ($1::public.user_role is null or p.role = $1)
          and ($2::text is null or p.full_name ilike '%' || $2 || '%' or u.email ilike '%' || $2 || '%' or p.phone like '%' || $2 || '%')
@@ -63,38 +66,11 @@ export class AdminController {
     return { ok: true };
   }
 
-  @Get('analytics')
-  async analytics() {
-    const [totals, byStatus, byService, daily] = await Promise.all([
-      this.db.one(
-        `select (select count(*) from public.profiles where role = 'customer') as customers,
-           (select count(*) from public.profiles where role = 'cleaner') as cleaners,
-           (select count(*) from public.bookings) as bookings,
-           (select count(*) from public.cleaner_applications where status = 'pending') as "pendingApplications",
-           (select count(*) from public.complaints where status in ('open', 'in_review')) as "openComplaints",
-           (select count(*) from public.bookings where status = 'accepted' and scheduled_at < now() - interval '30 minutes') as overdue,
-           (select coalesce(sum(price_total), 0)::bigint from public.bookings where status = 'completed') as revenue,
-           (select coalesce(sum(price_total - cleaner_earning), 0)::bigint from public.bookings where status = 'completed') as commission`,
-      ),
-      this.db.query('select status, count(*) as count from public.bookings group by status'),
-      this.db.query(
-        `select s.name_uz as "nameUz", s.name_ru as "nameRu", count(b.id) as count from public.services s
-         join public.bookings b on b.service_id = s.id group by s.id order by count desc limit 5`,
-      ),
-      this.db.query(
-        `select to_char(d, 'YYYY-MM-DD') as day, count(b.id) as count
-         from generate_series((now() at time zone 'Asia/Tashkent')::date - 13, (now() at time zone 'Asia/Tashkent')::date, '1 day') d
-         left join public.bookings b on (b.created_at at time zone 'Asia/Tashkent')::date = d group by d order by d`,
-      ),
-    ]);
-    return { totals, byStatus, byService, daily };
-  }
-
   @Get('audit')
   async auditLog(@ZQuery(pageSchema) query: z.infer<typeof pageSchema>) {
     return camelAll(
       await this.db.query(
-        `select l.id, l.action, l.entity, l.entity_id, l.meta, l.created_at, p.full_name as actor_name
+        `select l.id, l.action, l.entity, l.entity_id, l.meta, l.created_at, p.full_name as actor_name, count(*) over() as total_count
          from public.audit_logs l left join public.profiles p on p.id = l.actor_id order by l.id desc limit $1 offset $2`,
         [PAGE_SIZE, (query.page - 1) * PAGE_SIZE],
       ),
@@ -124,7 +100,13 @@ export class AdminController {
 
   @Post('contact-messages/:id/handled')
   @HttpCode(204)
-  async handled(@Param('id', ParseUUIDPipe) id: string) {
-    await this.db.query('update public.contact_messages set handled = true where id = $1', [id]);
+  async handled(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.db.tx(async (tx) => {
+      const row = await tx.one(
+        'update public.contact_messages set handled = true, handled_by = $2, handled_at = now() where id = $1 and not handled returning id',
+        [id, admin.id],
+      );
+      if (row) await audit(tx, admin.id, 'contact.handled', 'contact_message', id);
+    });
   }
 }
