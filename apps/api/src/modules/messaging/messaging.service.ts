@@ -15,6 +15,7 @@ interface Chat {
   status: string;
   customer_id: string;
   cleaner_id: string | null;
+  accepted_at: Date | null;
   completed_at: Date | null;
 }
 
@@ -27,9 +28,9 @@ export class MessagingService {
 
   /** Participants: the customer, the cleaner once they accepted, and admins (for support). */
   private async chat(user: AuthUser, bookingId: string): Promise<Chat & { writable: boolean }> {
-    const booking = await this.db.one<Chat>('select number, status, customer_id, cleaner_id, completed_at from public.bookings where id = $1', [bookingId]);
+    const booking = await this.db.one<Chat>('select number, status, customer_id, cleaner_id, accepted_at, completed_at from public.bookings where id = $1', [bookingId]);
     const isParticipant =
-      booking && (user.role === 'admin' || booking.customer_id === user.id || (booking.cleaner_id === user.id && booking.status !== 'pending'));
+      booking && (user.role === 'admin' || booking.customer_id === user.id || (booking.cleaner_id === user.id && !!booking.accepted_at));
     if (!booking || !isParticipant) throw notFound();
     const recentlyCompleted =
       booking.status === 'completed' && !!booking.completed_at && Date.now() - booking.completed_at.getTime() < OPEN_AFTER_COMPLETION_DAYS * 86_400_000;
@@ -39,10 +40,14 @@ export class MessagingService {
 
   async list(user: AuthUser, bookingId: string, after: number) {
     const chat = await this.chat(user, bookingId);
+    // A cleaner who took the job over does not inherit the conversation with the one before.
+    const since = chat.cleaner_id === user.id ? chat.accepted_at : null;
     // Newest 100 after the cursor, returned oldest first.
     const rows = await this.db.query(
-      `select * from (select ${COLUMNS} from public.messages where booking_id = $1 and id > $2 order by id desc limit 100) m order by id`,
-      [bookingId, after],
+      `select * from (select ${COLUMNS} from public.messages
+         where booking_id = $1 and id > $2 and ($3::timestamptz is null or created_at >= $3)
+         order by id desc limit 100) m order by id`,
+      [bookingId, after, since],
     );
     // Reading someone else's conversation is monitoring: it leaves a trace.
     if (user.role === 'admin' && after === 0 && rows.length > 0 && chat.customer_id !== user.id && chat.cleaner_id !== user.id) {
@@ -74,14 +79,17 @@ export class MessagingService {
               when b.customer_id = $1 then coalesce(cl.full_name, '—') else cu.full_name end as peer,
          coalesce(m.body, '') as last_body, coalesce(m.created_at, b.accepted_at, b.created_at) as last_at, coalesce(m.id, 0) as last_id,
          case when $2 then 0 else (select count(*) from public.messages x
-           where x.booking_id = b.id and x.sender_id <> $1 and x.id > coalesce(r.last_read_id, 0)) end as unread
+           where x.booking_id = b.id and x.sender_id <> $1 and x.id > coalesce(r.last_read_id, 0)
+             and (b.cleaner_id is distinct from $1 or x.created_at >= b.accepted_at)) end as unread
        from public.bookings b
        join public.profiles cu on cu.id = b.customer_id
        left join public.profiles cl on cl.id = b.cleaner_id
        left join public.message_reads r on r.booking_id = b.id and r.user_id = $1
-       left join lateral (select id, body, created_at from public.messages where booking_id = b.id order by id desc limit 1) m on true
+       left join lateral (select id, body, created_at from public.messages
+         where booking_id = b.id and (b.cleaner_id is distinct from $1 or created_at >= b.accepted_at)
+         order by id desc limit 1) m on true
        where case when $2 then m.id is not null
-                  else (b.customer_id = $1 or (b.cleaner_id = $1 and b.status <> 'pending'))
+                  else (b.customer_id = $1 or (b.cleaner_id = $1 and b.accepted_at is not null))
                        and (m.id is not null or b.status in ('accepted', 'in_progress')) end
        order by coalesce(m.created_at, b.accepted_at, b.created_at) desc limit 100`,
       [user.id, admin],

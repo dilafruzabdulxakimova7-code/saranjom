@@ -182,9 +182,11 @@ export class BookingsService {
     const row = await this.db.one<BookingRow>(`${BOOKING_SELECT} where b.id = $1`, [id]);
     if (!row || !(user.role === 'admin' || row.customer_id === user.id || row.cleaner_id === user.id)) throw notFound();
 
-    const committed = row.status !== 'pending';
+    // Accepted, not merely offered: a status alone would open an offer that was cancelled before acceptance.
+    const committed = !!row.accepted_at;
+    const insider = user.role === 'admin' || row.customer_id === user.id || committed;
     const [customer, cleaner, events, photos, review] = await Promise.all([
-      row.customer_id === user.id || user.role === 'admin' || committed
+      insider
         ? this.db.one<{ fullName: string; phone: string | null }>('select full_name as "fullName", phone from public.profiles where id = $1', [row.customer_id])
         : null,
       row.cleaner_id && (committed || user.role === 'admin' || row.cleaner_id === user.id)
@@ -195,10 +197,13 @@ export class BookingsService {
           )
         : null,
       this.db.query('select type, note, created_at from public.booking_events where booking_id = $1 order by created_at, id', [id]),
-      this.db.query<{ id: string; kind: string; storage_path: string; created_at: Date }>(
-        'select id, kind, storage_path, created_at from public.booking_photos where booking_id = $1 order by created_at',
-        [id],
-      ),
+      // Pictures show the inside of a home.
+      insider
+        ? this.db.query<{ id: string; kind: string; storage_path: string; created_at: Date }>(
+            'select id, kind, storage_path, created_at from public.booking_photos where booking_id = $1 order by created_at',
+            [id],
+          )
+        : [],
       this.db.one<{ rating: number; comment: string | null }>('select rating, comment from public.reviews where booking_id = $1', [id]),
     ]);
     return { ...present(row, user), customer, cleaner, events: camelAll(events), photoRows: photos, review };

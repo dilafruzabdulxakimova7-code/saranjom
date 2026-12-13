@@ -227,3 +227,34 @@ describe('test-mode payments and webhooks', () => {
     expect(cancelled.paymentStatus).toBe('refunded');
   });
 });
+
+describe('an offer is not an accepted job', () => {
+  /** Its own customer and district: the shared customer is close to the open-order limit. */
+  const setup = async () => {
+    const area = await privateArea();
+    const [client, first, second] = [await createUser(), await createUser('cleaner', area), await createUser('cleaner', area)];
+    const booking = (await http(app, client).post('/bookings', order(await addAddress(app, client, area))).expect(201)).body;
+    return { client, first, second, booking };
+  };
+
+  it('opens nothing about the customer to the offered cleaner, even after a cancellation', async () => {
+    const { client, first, booking } = await setup();
+    await http(app, admin).post(`/admin/bookings/${booking.id}/assign`, { cleanerId: first.id }).expect(200);
+    await http(app, client).post(`/bookings/${booking.id}/cancel`, {}).expect(200);
+    const seen = (await http(app, first).get(`/bookings/${booking.id}`).expect(200)).body;
+    expect(seen).toMatchObject({ address: null, note: null, customerId: '', customer: null, photos: [] });
+    await http(app, first).get(`/bookings/${booking.id}/messages`).expect(404);
+    await http(app, first).post(`/bookings/${booking.id}/complaints`, { subject: 'Muammo', body: 'Manzilni ko‘rsating' }).expect(404);
+  });
+
+  it('does not hand the earlier conversation to the next cleaner', async () => {
+    const { client, first, second, booking } = await setup();
+    const chat = `/bookings/${booking.id}/messages`;
+    await http(app, first).post(`/cleaner/jobs/${booking.id}/accept`).expect(200);
+    await http(app, client).post(chat, { body: 'Kalit qo‘shnida', clientMessageId: randomUUID() }).expect(201);
+    await http(app, first).post(`/cleaner/jobs/${booking.id}/release`).expect(200);
+    await http(app, second).post(`/cleaner/jobs/${booking.id}/accept`).expect(200);
+    expect((await http(app, second).get(chat).expect(200)).body.items).toEqual([]);
+    expect((await http(app, client).get(chat).expect(200)).body.items).toHaveLength(1);
+  });
+});

@@ -7,7 +7,7 @@ haqiqiy deploy tekshirilmagan.
 
 | Xavf | Himoya | Qanday tekshirildi |
 |---|---|---|
-| Begona ma’lumotni o‘qish | RLS barcha jadvallarda; API egalikni tekshiradi, begonaga 404 | `rls.int-spec`, `bookings.int-spec` |
+| Begona ma’lumotni o‘qish | RLS barcha jadvallarda; brauzer buyurtma, manzil va chatni bazadan to‘g‘ridan-to‘g‘ri o‘qiy olmaydi; API egalikni tekshiradi, begonaga 404 | `rls.int-spec`, `bookings.int-spec` (pastdagi S8–S10 o‘zgarishlari hali ishga tushirilmagan) |
 | Tokensiz / soxta token | Supabase JWT imzosi, issuer, audience; `alg` ro‘yxati | `auth.int-spec`, `authorization.int-spec` |
 | Himoyasiz qolib ketgan route | Swagger’dagi har bir route avtomatik tekshiriladi | `authorization.int-spec` |
 | Rolni o‘zi o‘zgartirish | Brauzerda yozish huquqi yo‘q; metadata’dagi `role` e’tiborsiz | `auth.int-spec`, `rls.int-spec` |
@@ -24,6 +24,22 @@ haqiqiy deploy tekshirilmagan.
 | Zaif paketlar | `npm audit` — 0 | ishga tushirildi |
 
 Admin amallari (rol, bloklash, tayinlash, katalog, sozlama, ariza, shikoyat, e’lon) `audit_logs` ga yoziladi.
+
+## Kabinetlar qo‘shilgandan keyingi qayta tekshiruv (2026-12-13)
+
+Usul: faqat **kodni o‘qish**. Server ishga tushirilmadi, so‘rov yuborilmadi, testlar ham ishga tushirilmadi.
+
+| ID | Daraja | Kim, qanday, nima oladi | Tuzatish |
+|---|---|---|---|
+| S8 | Yuqori | Ishni faqat **taklif** qilingan tozalovchi (admin tayinlagan, hali qabul qilmagan) brauzerdagi o‘z tokeni bilan Supabase REST’dan `bookings` qatorini o‘qib, mijozning ko‘chasi, xonadoni, eshik izohini oladi. API’dagi yashirish chetlab o‘tiladi. Bloklangan foydalanuvchi ham o‘qiy oladi | `20261215000100_no_direct_reads.sql`: `bookings`, `messages`, `addresses` dan `authenticated` o‘qish huquqi olindi |
+| S9 | Yuqori | Taklif qabul qilinmasdan buyurtma bekor bo‘lsa, API o‘sha tozalovchiga mijozning manzili, izohi, telefoni, rasmlari va chatini ochadi (holat `pending` emasligi “qabul qilgan” deb hisoblangan) | Endi `accepted_at` tekshiriladi: buyurtma, rasm, chat, shikoyat va sahifa tugmalari |
+| S10 | O‘rta | Ishni boshqa tozalovchidan olgan kishi avvalgisining mijoz bilan yozishmasini o‘qiydi | Tozalovchiga faqat o‘zi qabul qilgandan keyingi xabarlar ko‘rinadi |
+| S11 | O‘rta | `DATABASE_CA_CERT` bo‘sh bo‘lsa, API baza serverining shaxsini tekshirmaydi (aloqa faqat shifrlangan). Tarmoqni egallagan hujumchi o‘zini baza qilib ko‘rsata oladi | Qo‘llanma o‘zgartirildi: deploy paytida sertifikat qo‘yilsin |
+| S12 | Past | Admin shaxsni tasdiqlovchi hujjatlarni ko‘rgani audit jurnaliga yozilmaydi (chat ochilgani yoziladi) | Ochiq |
+| S13 | Past | Ochiq buyurtma, rasm va hujjat limitlari “sanab, keyin yozish” tarzida: bir vaqtda ko‘p so‘rov bilan bir nechtaga oshirish mumkin. Bitta foydalanuvchining push obunalari soni cheklanmagan | Ochiq |
+
+Bu tekshiruvda qaralmadi: ishlayotgan ilova, paketlar zaifligi (`npm audit` qayta ishga tushirilmadi), Supabase
+loyiha sozlamalari.
 
 ## Qolgan xavflar
 

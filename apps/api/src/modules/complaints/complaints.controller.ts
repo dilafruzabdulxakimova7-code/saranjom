@@ -34,7 +34,7 @@ export class ComplaintsController {
   async create(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @ZBody(complaintSchema) body: ComplaintInput) {
     return this.db.tx(async (tx) => {
       const booking = await tx.one<{ number: number }>(
-        `select number from public.bookings where id = $1 and (customer_id = $2 or (cleaner_id = $2 and status <> 'pending'))`,
+        `select number from public.bookings where id = $1 and (customer_id = $2 or (cleaner_id = $2 and accepted_at is not null))`,
         [id, user.id],
       );
       if (!booking) throw notFound();

@@ -108,7 +108,10 @@ function Detail() {
         const isAdmin = role === 'admin';
         const closed = booking.status === 'completed' || booking.status === 'cancelled';
         const canCancel = (isCustomer && ['pending', 'accepted'].includes(booking.status)) || (isAdmin && !closed);
-        const hasChat = !!booking.cleaner && booking.status !== 'pending';
+        // A cleaner who never accepted gets no customer from the server: chat, photos and complaints stay closed.
+        const notTaken = isCleaner && !booking.customer;
+        const started = booking.status !== 'pending' && !notTaken;
+        const hasChat = !!booking.cleaner && started;
         const slug = services?.find((s) => s.id === booking.serviceId)?.slug;
         return (
           <div className="space-y-4">
@@ -125,14 +128,14 @@ function Detail() {
               <div className="min-w-0 space-y-4">
                 <Info booking={booking} />
                 {isCustomer && <TestPayment booking={booking} />}
-                {booking.status !== 'pending' && <Checklist booking={booking} canTick={isCleaner && booking.status === 'in_progress'} />}
+                {started && <Checklist booking={booking} canTick={isCleaner && booking.status === 'in_progress'} />}
                 {booking.completionReport && (
                   <section className="card">
                     <h2 className="mb-2 text-lg">{cust('report')}</h2>
                     <p className="whitespace-pre-wrap break-words">{booking.completionReport}</p>
                   </section>
                 )}
-                {booking.status !== 'pending' && <Photos booking={booking} isCleaner={isCleaner} />}
+                {started && <Photos booking={booking} isCleaner={isCleaner} />}
                 <Review booking={booking} isCustomer={isCustomer} />
               </div>
               <div className="min-w-0 space-y-4">
@@ -154,7 +157,7 @@ function Detail() {
                     <Link href={`/book?service=${slug}`} className="btn btn-outline"><Repeat className="size-4" aria-hidden />{cust('bookAgain')}</Link>
                   )}
                   {canCancel && <CancelBooking booking={booking} />}
-                  {(isCustomer || (isCleaner && booking.status !== 'pending')) && <Complaint bookingId={booking.id} />}
+                  {(isCustomer || (isCleaner && started)) && <Complaint bookingId={booking.id} />}
                 </div>
               </div>
             </div>

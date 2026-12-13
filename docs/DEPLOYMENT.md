@@ -153,7 +153,8 @@ yuqoridagi oynaga ularning host/port/login/parolini yozing. Domensiz yuborilgan 
 | `WEB_ORIGIN` | `https://saranjom-web.onrender.com` (oxirida `/` **bo‘lmasin**) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | pastga qarang (ixtiyoriy) |
 | `VAPID_SUBJECT` | `mailto:siznikingiz@example.com` |
-| `DATABASE_CA_CERT`, `SUPABASE_JWT_SECRET` | bo‘sh qoldiring |
+| `DATABASE_CA_CERT` | Supabase → Project Settings → Database → SSL Configuration’dan sertifikatni yuklab, matnini to‘liq qo‘ying. Bo‘sh qolsa ham ishlaydi, lekin server bazaning haqiqiyligini tekshirmaydi |
+| `SUPABASE_JWT_SECRET` | bo‘sh qoldiring |
 
 4. **Apply**. Birinchi build 5–10 daqiqa.
 5. Har bir xizmat sahifasidagi **haqiqiy manzilni** tekshiring. Nom band bo‘lsa, Render manzilga qo‘shimcha

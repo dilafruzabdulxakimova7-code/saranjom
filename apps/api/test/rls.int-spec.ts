@@ -40,11 +40,15 @@ describe('row level security', () => {
     expect(error?.code).toBe('42501');
   });
 
-  it("shows a user their own rows and nobody else's", async () => {
-    expect((await alice.client.from('bookings').select('id')).data).toEqual([{ id: bookingId }]);
-    expect((await bob.client.from('bookings').select('id')).data).toEqual([]);
-    expect((await bob.client.from('addresses').select('id')).data).toEqual([]);
+  it("shows a user their own profile and nobody else's", async () => {
     expect((await bob.client.from('profiles').select('id')).data).toEqual([{ id: bob.id }]);
+  });
+
+  // The API hides the street, note and chat from a cleaner who has not accepted; a direct read would not.
+  it.each(['bookings', 'addresses', 'messages'])('gives even the owner no direct read of %s', async (table) => {
+    const { data, error } = await alice.client.from(table).select('*').limit(1);
+    expect(data).toBeNull();
+    expect(error?.code).toBe('42501');
   });
 
   it('forbids every direct write, including a role change', async () => {
