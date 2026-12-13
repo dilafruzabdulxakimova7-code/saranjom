@@ -67,6 +67,7 @@ export function http(app: NestExpressApplication, user?: TestUser) {
     post: (url: string, body?: object) => auth(request(server).post(url)).send(body),
     put: (url: string, body?: object) => auth(request(server).put(url)).send(body),
     patch: (url: string, body?: object) => auth(request(server).patch(url)).send(body),
+    delete: (url: string) => auth(request(server).delete(url)),
     upload: (url: string, data: Buffer, name = 'a.jpg') => auth(request(server).post(url)).attach('file', data, name),
   };
 }
