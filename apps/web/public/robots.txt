@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /uz/account/
+Disallow: /uz/cleaner/
+Disallow: /uz/admin/
+Disallow: /ru/account/
+Disallow: /ru/cleaner/
+Disallow: /ru/admin/

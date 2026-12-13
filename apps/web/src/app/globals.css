@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-emerald-950: #06251c;
+  --color-emerald-900: #0a3b2d;
+  --color-emerald-800: #0b4f3c;
+  --color-emerald-700: #0f6b50;
+  --color-emerald-600: #148664;
+  --color-mint-200: #bfe8d4;
+  --color-mint-100: #dcf3e7;
+  --color-mint-50: #eef9f3;
+  --color-gold-400: #d9b45b;
+  --color-gold-200: #f1dfae;
+  --color-gold-700: #7c5f14;
+  --color-cream: #faf8f3;
+  --color-ink: #10231c;
+  --color-muted: #52655e;
+  --color-line: #e3e0d6;
+  --color-danger: #b42318;
+  --font-sans: var(--font-manrope), 'Segoe UI', system-ui, sans-serif;
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(16 35 28 / 0.05), 0 8px 24px -12px rgb(16 35 28 / 0.14);
+}
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-cream text-ink antialiased; overflow-wrap: break-word; }
+  h1, h2, h3 { @apply font-bold tracking-tight text-emerald-950; text-wrap: balance; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-gold-400; }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  .card { @apply rounded-card border border-line bg-white p-5 shadow-card; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-colors select-none disabled:cursor-not-allowed disabled:opacity-55; }
+  .btn-primary { @apply bg-emerald-800 text-white hover:bg-emerald-700; }
+  .btn-gold { @apply bg-gold-400 text-emerald-950 hover:bg-gold-200; }
+  .btn-outline { @apply border border-emerald-800/25 bg-white text-emerald-900 hover:bg-mint-50; }
+  .btn-ghost { @apply text-emerald-900 hover:bg-mint-100; }
+  .btn-danger { @apply border border-danger/30 bg-white text-danger hover:bg-red-50; }
+  /* 16px text stops iOS from zooming into a focused field. */
+  .input { @apply min-h-11 w-full rounded-xl border border-line bg-white px-3.5 py-2 text-base text-ink placeholder:text-muted/60 focus:border-emerald-600 disabled:bg-cream; }
+  .input[aria-invalid='true'] { @apply border-danger; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-emerald-950; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
