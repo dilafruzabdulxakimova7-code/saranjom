@@ -31,6 +31,7 @@ function Info({ booking }: { booking: BookingDetail }) {
   const account = useTranslations('account');
   const payStatus = useTranslations('payStatus');
   const book = useTranslations('book');
+  const wizard = useTranslations('wizard');
   const name = useLocalized();
   const { money, dateTime } = useFormat();
   const { userId } = useAuth();
@@ -41,7 +42,7 @@ function Info({ booking }: { booking: BookingDetail }) {
   const rows: [string, React.ReactNode][] = [
     [t('when'), dateTime(booking.scheduledAt)],
     [t('where'), booking.address ? `${name(booking, 'areaName')}, ${booking.address.street}${booking.address.apartment ? `, ${booking.address.apartment}` : ''}` : name(booking, 'areaName')],
-    [book('step1'), t('size', { rooms: booking.rooms, bathrooms: booking.bathrooms })],
+    [wizard('stepHome'), t('size', { rooms: booking.rooms, bathrooms: booking.bathrooms })],
   ];
   if (booking.address?.notes) rows.push([account('notes'), booking.address.notes]);
   if (booking.extras.length) rows.push([t('extras'), booking.extras.map((e) => name(e)).join(', ')]);
