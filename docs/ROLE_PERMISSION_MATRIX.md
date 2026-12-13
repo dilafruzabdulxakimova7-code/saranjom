@@ -13,7 +13,8 @@ GUEST — rol emas, tizimga kirmagan holat. Rol `profiles.role` da; har so‘rov
 | Tozalovchi arizasi, hujjat yuklash | ✗ | ✅ | hujjat | ko‘rish/qaror | API, private bucket |
 | Ishni ko‘rish | ✗ | ✗ | hududi va xizmatiga mos; manzil qabul qilingandan keyin | ✅ | `present()` |
 | Qabul, rad, boshlash, rasm, checklist, yakunlash | ✗ | ✗ | faqat tasdiqlangan va o‘ziga tegishli | ✗ | `@Roles('cleaner')` + `cleaner_id` |
-| Chat o‘qish/yozish | ✗ | ishtirokchi | qabul qilgan | o‘qish va yozish (yordam) | `messaging.service` |
+| Chat o‘qish/yozish | ✗ | ishtirokchi | qabul qilgan; faqat qabuldan keyingi xabarlar | o‘qish va yozish (yordam) | `messaging.service` |
+| Buyurtma, manzil, chatni bazadan to‘g‘ridan-to‘g‘ri o‘qish | ✗ | ✗ | ✗ | ✗ | `authenticated` rolida `select` yo‘q |
 | Foydalanuvchi, katalog, narx, hudud, sozlama, to‘lov, sharh, audit | ✗ | ✗ | ✗ | ✅ | `@Roles('admin')` |
 | Admin roli olish | ✗ | ✗ | ✗ | faqat boshqa admin yoki `npm run make-admin` | ro‘yxatdan o‘tish rol qabul qilmaydi |
 

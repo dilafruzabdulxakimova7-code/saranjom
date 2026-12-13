@@ -2,6 +2,16 @@
 
 Sana: 2026-12-13.
 
+## Eng avval bajarilishi kerak
+
+Quyidagilar yozilgan, lekin **hali ishga tushirilmagan** (foydalanuvchi sinovni to‘xtatishni so‘ragan, chunki
+kompyuterda boshqa loyiha ishlayotgan edi):
+
+- `20261215000100_no_direct_reads.sql` migratsiyasi hech bir bazaga qo‘llanmagan.
+- Maxfiylik tuzatishlari ([SECURITY.md](SECURITY.md) S8–S10) va ularning testlari ishga tushirilmagan; tuzatishdan
+  keyin typecheck, lint va build ham qilinmagan.
+- Zaxira skriptiga qo‘shilgan hujjatlar papkasi sinalmagan.
+
 ## Hali qilinmagan / tekshirilmagan
 
 - **Internetga chiqarilmagan.** Demo manzil yo‘q. Buning uchun sizning GitHub, Supabase, Render hisobingiz kerak
@@ -12,6 +22,9 @@ Sana: 2026-12-13.
   va Firefox sinalmagan.
 - Push xabarning qurilmaga yetib borishi sinalmagan.
 - Yuklama/tezlik testi va maxsus imkoniyatlar (accessibility) auditi o‘tkazilmagan.
+- 320–1920 kengliklarning hammasida to‘liq ko‘rik o‘tkazilmagan: kabinetlar 390 va 1440 px da, buyurtma oqimi
+  320, 390 va 1440 px da tekshirilgan.
+- Lokal bazada avtomatik testlardan qolgan ma’lumot bor, shuning uchun admin grafiklari haqiqiyga o‘xshamaydi.
 - Docker image va `docker-compose` (VPS yo‘li) sinalmagan.
 - Mustaqil xavfsizlik tekshiruvi (pentest) yo‘q — [SECURITY.md](SECURITY.md) dagi qolgan xavflarga qarang.
 

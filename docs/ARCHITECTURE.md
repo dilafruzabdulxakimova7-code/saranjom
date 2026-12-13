@@ -13,7 +13,9 @@
 
 ## Asosiy qoidalar
 
-1. **Yozadigan yagona joy — API.** Brauzerga hech bir jadvalga yozish huquqi berilmagan.
+1. **Yozadigan yagona joy — API.** Brauzerga hech bir jadvalga yozish huquqi berilmagan. Buyurtma, manzil va
+   chatni brauzer bazadan o‘qiy ham olmaydi: kim nimani ko‘rishini faqat API hal qiladi. Manzil, mijoz, rasm va
+   chat tozalovchiga faqat u ishni **qabul qilgandan** (`accepted_at`) keyin ochiladi.
 2. **Rol bazadan o‘qiladi**, tokendan yoki foydalanuvchi yuborgan ma’lumotdan emas. Bloklash darhol ishlaydi.
 3. **Narxni server hisoblaydi.** Mijoz ko‘rgan summa bilan farq qilsa, buyurtma qabul qilinmaydi.
 4. **Har bir takrorlanadigan amal idempotent:** buyurtma, chat xabari, rasm, to‘lov webhook’i.
@@ -23,11 +25,12 @@
 **`packages/shared`** — turlar, narx formulasi, buyurtma holatlari, zod sxemalari.
 
 **`apps/api/src/modules`** — `profiles`, `addresses`, `catalog`, `bookings`, `cleaners`, `messaging`, `reviews`,
-`complaints`, `notifications`, `payments`, `uploads`, `admin`, `contact`, `health`.
+`complaints`, `notifications`, `payments`, `uploads`, `documents`, `dashboard`, `public`, `admin`, `contact`,
+`health`.
 Umumiy qism `common/`: token tekshirish, rollar, baza, xatolar, validatsiya, audit.
 
-**`apps/web/src/features`** — `public`, `services`, `pricing`, `auth`, `booking`, `chat`, `account`,
-`notifications`, `cleaner`, `admin`, `pwa`. Sahifalar (`app/`) faqat shu modullarni ulaydi.
+**`apps/web/src/features`** — `public`, `services`, `pricing`, `auth`, `booking`, `chat`, `messages`, `account`,
+`favorites`, `payments`, `documents`, `notifications`, `security`, `cleaner`, `admin`, `pwa`. Sahifalar (`app/`) faqat shu modullarni ulaydi.
 
 Master reja dagi “Users, Roles, Assignments, Analytics, Audit Logs” alohida modul qilinmadi: foydalanuvchi
 boshqaruvi, analitika va audit `admin` ichida, tayinlash `bookings` ichida — ular bir xil ma’lumot bilan
@@ -37,10 +40,10 @@ ishlaydi va ajratish faqat aylanma bog‘liqlik qo‘shardi.
 
 | Guruh | Jadvallar |
 |---|---|
-| Foydalanuvchi | `profiles` (auth.users bilan 1:1), `addresses` |
+| Foydalanuvchi | `profiles` (auth.users bilan 1:1), `addresses`, `favorite_services` |
 | Katalog | `services`, `service_extras`, `areas`, `system_settings` |
-| Tozalovchi | `cleaner_applications`, `cleaner_profiles`, `cleaner_areas`, `cleaner_schedule` |
-| Buyurtma | `bookings`, `booking_events`, `booking_photos`, `messages`, `reviews`, `complaints` |
+| Tozalovchi | `cleaner_applications`, `cleaner_profiles`, `cleaner_areas`, `cleaner_schedule`, `cleaner_services`, `cleaner_documents` |
+| Buyurtma | `bookings`, `booking_events`, `booking_photos`, `messages`, `message_reads`, `reviews`, `complaints` |
 | Pul | `payments`, `payment_events` |
 | Boshqa | `notifications`, `push_subscriptions`, `contact_messages`, `audit_logs` |
 

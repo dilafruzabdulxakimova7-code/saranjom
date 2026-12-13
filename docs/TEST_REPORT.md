@@ -1,9 +1,22 @@
 # Test hisoboti
 
 Sana: 2026-12-13. Muhit: Windows 11, Node 24.20, lokal Supabase (Docker), Chromium (Playwright 1.66).
-Barcha natijalar toza build’dan keyin olingan.
 
-## Yakuniy natija
+## SARANJOM 2.0 (`feature/saranjom-2`) — hozirgi holat
+
+| Tekshiruv | Natija | Qaysi kodda |
+|---|---|---|
+| `npm run typecheck`, `npm run lint` | toza | `02a6870` |
+| Unit testlar | **73 / 73** (shared 35, api 21, web 17) | buyurtma oqimi tayyor bo‘lganda (`02a6870` dan sal oldin) |
+| API integratsiya + RLS + auth | **77 / 77** | tozalovchi kabineti (`846ddcd`) |
+| Brauzer testlari (E2E) | **17 / 17** | buyurtma oqimi tayyor bo‘lganda (`02a6870` dan sal oldin) |
+| Build | o‘tdi | o‘sha payt; `02a6870` va undan keyin qayta qilinmagan |
+| Sir qidiruvi | toza | `6bab8c9` |
+
+`6bab8c9` (maxfiylik tuzatishi) va uning 5 ta yangi testi **ishga tushirilmagan** — [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Zaxiradan tiklash, `npm audit` va Linux build 2.0 uchun qayta bajarilmagan; quyidagi jadval — 1.0 natijalari.
+
+## 1.0 yakuniy natijalari
 
 | Tekshiruv | Natija |
 |---|---|

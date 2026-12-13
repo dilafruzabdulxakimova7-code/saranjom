@@ -20,16 +20,16 @@ Hisoblar `demo.*@saranjom.test`, parol `Demo-pass-123`. Audit: `node scripts/ui-
 - [x] F1 Audit: suratlar, o‘lchov, 5 hujjat
 - [x] F2a Fotosuratlar quvuri (`scripts/make-images.mjs`)
 - [x] F2b Logotip tizimi (`scripts/make-logo.mjs`)
-- [ ] F2c Token’lar, asosiy komponentlar, header/footer
-- [ ] F3 Ommaviy sayt (bosh sahifa 12 bo‘lim, xizmatlar, narxlar, qolganlari, auth)
-- [ ] F4a Migratsiya + API: dashboard, favorites, confirm, reviews, payments, conversations + testlar
-- [ ] F4b Mijoz kabineti (12 sahifa)
-- [ ] F5 Tozalovchi kabineti (checklist, hisobot, xizmat turlari, hujjatlar)
-- [ ] F6 Admin kabineti (grafiklar, to‘lov, sharh, chat, hujjat)
-- [ ] F7 Buyurtma oqimi 8 bosqich
+- [x] F2c Token’lar, asosiy komponentlar, header/footer
+- [x] F3 Ommaviy sayt (bosh sahifa 12 bo‘lim, xizmatlar, narxlar, qolganlari, auth)
+- [x] F4a Migratsiya + API: dashboard, favorites, confirm, reviews, payments, conversations + testlar
+- [x] F4b Mijoz kabineti (12 sahifa)
+- [x] F5 Tozalovchi kabineti (checklist, hisobot, xizmat turlari, hujjatlar)
+- [x] F6 Admin kabineti (grafiklar, to‘lov, sharh, chat, hujjat)
+- [x] F7 Buyurtma oqimi 8 bosqich
 - [ ] F8 Realtime bildirishnomalar
 - [ ] F9 Mobil (320–1920), F10 accessibility va performance
-- [ ] F11 Xavfsizlik qayta tekshiruvi (`security-auditor`)
+- [ ] F11 Xavfsizlik qayta tekshiruvi (`security-auditor`) — kod o‘qildi va tuzatildi; testlar, `npm audit` kutmoqda
 - [ ] F12 To‘liq regressiya, tugma tekshiruvi, yakuniy suratlar, hujjatlar
 - [ ] F13 Demo deploy — **foydalanuvchi hisoblari kerak** (docs/DEPLOYMENT.md)
 
@@ -39,7 +39,10 @@ Hisoblar `demo.*@saranjom.test`, parol `Demo-pass-123`. Audit: `node scripts/ui-
 |---|---|
 | deep-code-audit | audit usuli va topilma darajalari |
 | visual-hierarchy, design-systems, interaction-design, mobile-native, emil-design-eng | dizayn tizimi va mobil |
-| engineering-workflow, superpowers (avvalgi sessiyada) | bosqichlar, tizimli debugging |
+| engineering-workflow, superpowers (brainstorming, systematic-debugging) | bosqichlar, tizimli debugging |
+| database-architect | yangi jadvallar va migratsiya |
+| dataviz | admin grafiklari |
+| security-auditor | kabinetlardan keyingi xavfsizlik tekshiruvi |
 
-Keyingi bosqichlarda o‘qiladigan: database-architect, dataviz, security-auditor, playwright, performance.
+Keyingi bosqichlarda o‘qiladigan: playwright, performance, api-security, break-ui.
 “frontend design” va “accessibility” nomli skill o‘rnatilmagan.

@@ -1,5 +1,5 @@
 // Saves the application data (public tables and user accounts) to backups/<time>/data.sql.
-// With --photos it also downloads the job photos. The table structure lives in supabase/migrations.
+// With --photos it also downloads the job photos and the cleaners’ identity documents. The table structure lives in supabase/migrations.
 // Needs Docker (for pg_dump). Usage: npm run backup -- [--photos]
 import { spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, statSync, writeFileSync } from 'node:fs';
@@ -25,18 +25,20 @@ if (result.status !== 0 || statSync(`${folder}data.sql`).size === 0) throw new E
 if (process.argv.includes('--photos')) {
   const { default: pg } = await import('pg');
   const { createClient } = await import('@supabase/supabase-js');
-  const storage = createClient(setting('SUPABASE_URL'), setting('SUPABASE_SECRET_KEY'), { auth: { persistSession: false } }).storage.from('booking-photos');
+  const { storage } = createClient(setting('SUPABASE_URL'), setting('SUPABASE_SECRET_KEY'), { auth: { persistSession: false } });
   const db = new pg.Client({ connectionString: url });
   await db.connect();
-  const { rows } = await db.query('select storage_path from public.booking_photos');
-  await db.end();
-  for (const { storage_path: path } of rows) {
-    const { data, error } = await storage.download(path);
-    if (error) throw new Error(`Could not download a photo: ${error.message}`);
-    const target = `${folder}photos/${path}`;
-    mkdirSync(target.slice(0, target.lastIndexOf('/')), { recursive: true });
-    writeFileSync(target, Buffer.from(await data.arrayBuffer()));
+  for (const [name, bucket, table] of [['photos', 'booking-photos', 'booking_photos'], ['documents', 'cleaner-documents', 'cleaner_documents']]) {
+    const { rows } = await db.query(`select storage_path from public.${table}`);
+    for (const { storage_path: path } of rows) {
+      const { data, error } = await storage.from(bucket).download(path);
+      if (error) throw new Error(`Could not download from ${bucket}: ${error.message}`);
+      const target = `${folder}${name}/${path}`;
+      mkdirSync(target.slice(0, target.lastIndexOf('/')), { recursive: true });
+      writeFileSync(target, Buffer.from(await data.arrayBuffer()));
+    }
+    console.log(`${name}: ${rows.length}`);
   }
-  console.log(`photos: ${rows.length}`);
+  await db.end();
 }
 console.log(`backup written to ${folder}`);

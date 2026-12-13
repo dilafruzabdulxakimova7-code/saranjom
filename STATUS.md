@@ -8,7 +8,13 @@ Foydalanuvchi master rejada har bir modul uchun alohida ruxsat so‘ralmasligini
 `engineering-workflow` / `brainstorming` dagi tasdiqlash bosqichlari o‘tkazib yuborilgan (qaror: foydalanuvchi).
 Tashqi hisoblarga oid amallar (GitHub push, Supabase, Render) oldidan so‘raladi.
 
-## Bosqichlar
+## SARANJOM 2.0 (`feature/saranjom-2`)
+
+Bajarilgan: yangi dizayn va ommaviy sayt, uchta kabinet, 8 bosqichli buyurtma, xavfsizlik uchun kod ko‘rigi.
+To‘xtab turibdi: hamma sinovlar (foydalanuvchi qarori — boshqa loyihaga xalaqit bermaslik uchun). Qolgani:
+[IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) va [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
+
+## 1.0 bosqichlari
 
 | # | Bosqich | Holat | Dalil |
 |---|---|---|---|

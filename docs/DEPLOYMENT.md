@@ -63,7 +63,7 @@ npx supabase link --project-ref SIZNING_PROJECT_REF
 npx supabase db push
 ```
 
-`link` baza parolini so‘raydi. `db push` bajariladigan 2 ta migratsiyani ko‘rsatadi — `Y` bosing.
+`link` baza parolini so‘raydi. `db push` bajariladigan migratsiyalarni (hozir 4 ta) ko‘rsatadi — `Y` bosing.
 
 Tekshirish: Supabase’da **Table Editor** → `services` jadvalida 5 ta xizmat, `areas` da 12 ta hudud bo‘lishi kerak.
 **Storage** bo‘limida `booking-photos` bucket (Private) paydo bo‘ladi.
@@ -220,7 +220,8 @@ psql "YANGI_SESSION_POOLER_SATRI" --single-transaction -v ON_ERROR_STOP=1 `
   -f backups/SANA/data.sql
 ```
 
-Rasmlarni `backups/<sana>/photos/` dan `booking-photos` bucket’iga xuddi shu papka nomlari bilan yuklang.
+Rasmlarni `backups/<sana>/photos/` dan `booking-photos` bucket’iga, hujjatlarni `documents/` dan `cleaner-documents`
+bucket’iga xuddi shu papka nomlari bilan yuklang.
 
 Zaxiradan tiklash lokal muhitda `npm run restore-test` bilan sinaladi.
 
