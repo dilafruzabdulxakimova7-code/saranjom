@@ -52,6 +52,19 @@ export interface Service {
   minutesPerBathroom: number;
   isActive: boolean;
   sort: number;
+  /** Key of a bundled photo; null picks one by slug. */
+  imageKey: string | null;
+  /** Tasks the cleaner ticks off; copied onto each order. */
+  checklist: ChecklistTask[];
+}
+
+export interface ChecklistTask {
+  uz: string;
+  ru: string;
+}
+
+export interface ChecklistItem extends ChecklistTask {
+  done: boolean;
 }
 
 export interface Extra {
@@ -126,4 +139,24 @@ export interface BookingDetail extends Booking {
   photos: { id: string; kind: PhotoKind; url: string; createdAt: string }[];
   review: { rating: number; comment: string | null } | null;
   cancelReason: string | null;
+  /** When the customer accepted the finished work; the order is closed from then on. */
+  confirmedAt: string | null;
+  completionReport: string | null;
+  checklist: ChecklistItem[];
+}
+
+/** A cleaner who agreed to appear on the public site. */
+export interface PublicCleaner {
+  name: string;
+  experienceYears: number;
+  ratingAvg: number;
+  ratingCount: number;
+  completedJobs: number;
+}
+
+/** A review its author allowed to be shown and an admin chose. */
+export interface Testimonial {
+  name: string;
+  rating: number;
+  comment: string;
 }

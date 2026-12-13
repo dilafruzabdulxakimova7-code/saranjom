@@ -1,7 +1,7 @@
 /* SARANJOM service worker.
  * Caches only the site's own build files and an offline page. Requests to the API and Supabase
  * are another origin and are never intercepted, so no personal data is stored by this worker. */
-const CACHE = 'saranjom-static-v1';
+const CACHE = 'saranjom-static-v2';
 const PRECACHE = ['/offline.html', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {

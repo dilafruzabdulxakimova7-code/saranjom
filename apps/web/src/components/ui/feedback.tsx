@@ -26,11 +26,12 @@ export function Loading({ rows = 3, className }: { rows?: number; className?: st
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-line bg-white/60 px-6 py-10 text-center">
       <Inbox className="size-8 text-emerald-600" aria-hidden />
-      <p className="text-muted">{title}</p>
+      <p className={hint ? 'font-bold text-emerald-900' : 'text-muted'}>{title}</p>
+      {hint && <p className="max-w-sm text-sm text-muted">{hint}</p>}
       {children}
     </div>
   );

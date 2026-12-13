@@ -1,4 +1,5 @@
 // Screenshots every page for every role at several widths and measures UI problems.
+/* global document, window, getComputedStyle -- the callbacks below run inside the browser page */
 // Needs: local Supabase with demo data (scripts/seed-demo.mjs), API on :4000, built site on :3000.
 // Usage: node scripts/ui-audit.mjs <outDir> [--widths=390,768,1440] [--roles=guest,customer,cleaner,admin]
 //        [--lang=uz] [--routes=file.json] [--click]

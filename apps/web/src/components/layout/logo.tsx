@@ -1,19 +1,33 @@
-/** Original mark: a house outline with a sparkle for cleanliness. */
-export function LogoMark({ className = 'size-9' }: { className?: string }) {
+import { MARK_SPARK, MARK_STROKE, WORDMARK } from './logo-paths';
+
+/** Tile with the roof-into-S stroke and the spark. `inverted` for dark backgrounds. */
+export function LogoMark({ className = 'size-9', inverted = false }: { className?: string; inverted?: boolean }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="13" fill="#0b4f3c" />
-      <path d="M10 23.5 24 12l14 11.5V36a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 10 36Z" fill="none" stroke="#dcf3e7" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M24 21c.9 5 2.8 6.9 7.8 7.8-5 .9-6.9 2.8-7.8 7.8-.9-5-2.8-6.9-7.8-7.8 5-.9 6.9-2.8 7.8-7.8Z" fill="#d9b45b" />
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <rect width="64" height="64" rx="18" fill={inverted ? '#ddf3e9' : '#073e37'} />
+      <path d={MARK_STROKE} fill="none" stroke={inverted ? '#073e37' : '#faf9f5'} strokeWidth="6.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={MARK_SPARK} fill={inverted ? '#a8862f' : '#d9b75d'} />
     </svg>
   );
 }
 
-export function Logo({ light = false }: { light?: boolean }) {
+/** The drawn wordmark, so it never depends on a font being loaded. */
+export function Wordmark({ className = 'h-4' }: { className?: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
-      <LogoMark />
-      <span className={`text-lg font-extrabold tracking-[0.14em] ${light ? 'text-white' : 'text-emerald-900'}`}>SARANJOM</span>
+    <svg viewBox={`-1 0 ${WORDMARK.width + 2} 20`} className={`w-auto ${className}`} aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round">
+        {WORDMARK.parts.map((part, i) => <path key={i} d={part.d} transform={`translate(${part.x} 0)`} />)}
+      </g>
+    </svg>
+  );
+}
+
+export function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-2.5 ${light ? 'text-white' : 'text-emerald-900'}`}>
+      <LogoMark inverted={light} />
+      {!compact && <Wordmark className="h-[15px]" />}
+      <span className="sr-only">SARANJOM</span>
     </span>
   );
 }

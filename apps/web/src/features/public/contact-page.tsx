@@ -1,17 +1,19 @@
 'use client';
 import { useMutation } from '@tanstack/react-query';
 import { contactMessageSchema } from '@saranjom/shared';
+import { Mail, MessageCircle, Phone, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert, ErrorAlert } from '@/components/ui/feedback';
 import { TextArea, TextField } from '@/components/ui/form';
-import { PageHeader } from '@/components/ui/page';
+import { PageHero } from '@/components/ui/page-hero';
 import { api } from '@/lib/api';
 import { useCatalog } from '@/lib/catalog';
 
 export function ContactPage() {
   const t = useTranslations('contact');
+  const pub = useTranslations('pub');
   const errors = useTranslations('errors');
   const contact = useCatalog().data?.contact;
   const [invalid, setInvalid] = useState<string[]>([]);
@@ -25,26 +27,40 @@ export function ContactPage() {
     if (parsed.success) send.mutate(parsed.data, { onSuccess: () => form.reset() });
   };
   const error = (field: string) => (invalid.includes(field) ? errors('validation') : null);
+  const ways = contact
+    ? [
+        { Icon: Phone, label: t('phone'), value: contact.phone, href: `tel:${contact.phone.replace(/\s/g, '')}` },
+        { Icon: Mail, label: t('email'), value: contact.email, href: `mailto:${contact.email}` },
+        ...(contact.telegram ? [{ Icon: Send, label: t('telegram'), value: `@${contact.telegram.replace(/^@/, '')}`, href: `https://t.me/${contact.telegram.replace(/^@/, '')}` }] : []),
+      ]
+    : [];
 
   return (
     <>
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <form onSubmit={submit} noValidate className="card space-y-4">
-          <TextField label={t('name')} name="name" autoComplete="name" error={error('name')} maxLength={100} />
-          <TextField label={t('contact')} name="contact" error={error('contact')} maxLength={120} />
-          <TextArea label={t('message')} name="message" error={error('message')} maxLength={2000} />
+      <PageHero crumb={t('title')} title={t('title')} lead={t('subtitle')} />
+      <div className="container-page section grid gap-8 lg:grid-cols-[1.3fr_0.7fr] lg:gap-12">
+        <form onSubmit={submit} noValidate className="panel space-y-4 p-5 sm:p-8">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label={t('name')} name="name" autoComplete="name" error={error('name')} maxLength={100} />
+            <TextField label={t('contact')} name="contact" error={error('contact')} maxLength={120} />
+          </div>
+          <TextArea label={t('message')} name="message" rows={6} error={error('message')} maxLength={2000} />
           <ErrorAlert error={send.error} />
           {send.isSuccess && <Alert tone="success">{t('sent')}</Alert>}
-          <Button type="submit" busy={send.isPending}>{t('send')}</Button>
+          <Button type="submit" className="btn-lg w-full sm:w-auto" busy={send.isPending}>{t('send')}</Button>
         </form>
-        {contact && (
-          <dl className="card h-fit space-y-3">
-            <div><dt className="text-sm text-muted">{t('phone')}</dt><dd className="font-bold">{contact.phone}</dd></div>
-            <div><dt className="text-sm text-muted">{t('email')}</dt><dd className="font-bold">{contact.email}</dd></div>
-            {contact.telegram && <div><dt className="text-sm text-muted">{t('telegram')}</dt><dd className="font-bold">@{contact.telegram.replace(/^@/, '')}</dd></div>}
-          </dl>
-        )}
+        <aside className="space-y-3">
+          <h2 className="text-xl">{pub('contactWays')}</h2>
+          {ways.map(({ Icon, label, value, href }) => (
+            <a key={label} href={href} rel="noopener noreferrer" className="panel card-link flex items-center gap-4 p-4">
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-mint-100 text-emerald-800"><Icon className="size-5" aria-hidden /></span>
+              <span className="min-w-0"><span className="block text-sm text-muted">{label}</span><span className="block truncate font-bold text-emerald-900">{value}</span></span>
+            </a>
+          ))}
+          <p className="flex gap-3 rounded-panel bg-gold-50 p-4 text-sm ring-1 ring-gold-200">
+            <MessageCircle className="size-5 shrink-0 text-gold-600" aria-hidden />{pub('contactBooked')}
+          </p>
+        </aside>
       </div>
     </>
   );
