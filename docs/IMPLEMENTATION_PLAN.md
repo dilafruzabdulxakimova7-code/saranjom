@@ -1,0 +1,45 @@
+# Amalga oshirish rejasi — SARANJOM 2.0
+
+Shox: `feature/saranjom-2`. Foydalanuvchi ruxsat kutmaslikni aytgan (brainstorming tasdiq bosqichi shu sabab
+o‘tkazib yuborilgan). GitHub’ga push va deploy — faqat ruxsat bilan.
+
+## Demo muhit (lokal)
+
+`npm run db:start` → `npm run env:local` → API (`NODE_ENV=test`) → `node scripts/seed-demo.mjs`.
+Hisoblar `demo.*@saranjom.test`, parol `Demo-pass-123`. Audit: `node scripts/ui-audit.mjs <papka>`.
+
+## Ma’lumotlar bazasi qo‘shimchalari (yangi migratsiya, eski ma’lumot saqlanadi)
+
+`bookings.confirmed_at, completion_report, checklist` · `services.image_key, checklist` ·
+`favorite_services` · `cleaner_services` (bo‘sh = hammasi) · `cleaner_profiles.show_publicly` ·
+`reviews.publish_consent, is_featured` · `cleaner_documents` + private bucket · `message_reads` ·
+`notifications` realtime publication.
+
+## Vazifalar
+
+- [x] F1 Audit: suratlar, o‘lchov, 5 hujjat
+- [x] F2a Fotosuratlar quvuri (`scripts/make-images.mjs`)
+- [x] F2b Logotip tizimi (`scripts/make-logo.mjs`)
+- [ ] F2c Token’lar, asosiy komponentlar, header/footer
+- [ ] F3 Ommaviy sayt (bosh sahifa 12 bo‘lim, xizmatlar, narxlar, qolganlari, auth)
+- [ ] F4a Migratsiya + API: dashboard, favorites, confirm, reviews, payments, conversations + testlar
+- [ ] F4b Mijoz kabineti (12 sahifa)
+- [ ] F5 Tozalovchi kabineti (checklist, hisobot, xizmat turlari, hujjatlar)
+- [ ] F6 Admin kabineti (grafiklar, to‘lov, sharh, chat, hujjat)
+- [ ] F7 Buyurtma oqimi 8 bosqich
+- [ ] F8 Realtime bildirishnomalar
+- [ ] F9 Mobil (320–1920), F10 accessibility va performance
+- [ ] F11 Xavfsizlik qayta tekshiruvi (`security-auditor`)
+- [ ] F12 To‘liq regressiya, tugma tekshiruvi, yakuniy suratlar, hujjatlar
+- [ ] F13 Demo deploy — **foydalanuvchi hisoblari kerak** (docs/DEPLOYMENT.md)
+
+## Qo‘llangan skill’lar
+
+| Skill | Nimaga |
+|---|---|
+| deep-code-audit | audit usuli va topilma darajalari |
+| visual-hierarchy, design-systems, interaction-design, mobile-native, emil-design-eng | dizayn tizimi va mobil |
+| engineering-workflow, superpowers (avvalgi sessiyada) | bosqichlar, tizimli debugging |
+
+Keyingi bosqichlarda o‘qiladigan: database-architect, dataviz, security-auditor, playwright, performance.
+“frontend design” va “accessibility” nomli skill o‘rnatilmagan.
