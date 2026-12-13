@@ -13,7 +13,7 @@ import { api } from '@/lib/api';
 import { useAdminAction, useAdminList } from './use-admin';
 
 interface User { id: string; email: string; fullName: string; phone: string | null; role: Role; isBlocked: boolean }
-interface Change { user: User; body: { role?: Role; isBlocked?: boolean }; question: string }
+interface Change { user: User; body: { role?: Role; isBlocked?: boolean }; question: string; action: string }
 
 export function Users() {
   const t = useTranslations('admin');
@@ -51,11 +51,11 @@ export function Users() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <select className="input !w-auto" aria-label={`${t('role')}: ${u.email}`} value={u.role} disabled={u.id === userId}
-                      onChange={(e) => { const next = e.target.value as Role; setChange({ user: u, body: { role: next }, question: t('confirmRole', { name: u.fullName || u.email, role: roles(next) }) }); }}>
+                      onChange={(e) => { const next = e.target.value as Role; setChange({ user: u, body: { role: next }, question: t('confirmRole', { name: u.fullName || u.email, role: roles(next) }), action: t('approve') }); }}>
                       {ROLES.map((r) => <option key={r} value={r}>{roles(r)}</option>)}
                     </select>
                     <Button variant={u.isBlocked ? 'outline' : 'danger'} disabled={u.id === userId}
-                      onClick={() => setChange({ user: u, body: { isBlocked: !u.isBlocked }, question: u.isBlocked ? `${t('unblock')}: ${u.email}` : t('confirmBlock', { name: u.fullName || u.email }) })}>
+                      onClick={() => setChange({ user: u, body: { isBlocked: !u.isBlocked }, question: u.isBlocked ? `${t('unblock')}: ${u.email}` : t('confirmBlock', { name: u.fullName || u.email }), action: u.isBlocked ? t('unblock') : t('block') })}>
                       {u.isBlocked ? t('unblock') : t('block')}
                     </Button>
                   </div>
@@ -72,7 +72,7 @@ export function Users() {
       <Dialog open={!!change} onClose={() => setChange(null)} title={t('users')}>
         <p className="mb-4">{change?.question}</p>
         <div className="flex gap-2">
-          <Button onClick={() => { save.mutate(change!); setChange(null); }}>{common('save')}</Button>
+          <Button variant={change?.body.isBlocked ? 'danger' : 'primary'} onClick={() => { save.mutate(change!); setChange(null); }}>{change?.action}</Button>
           <Button variant="outline" onClick={() => setChange(null)}>{common('cancel')}</Button>
         </div>
       </Dialog>

@@ -14,15 +14,18 @@ const schema = z.object({
   DATABASE_CA_CERT: optional,
   SUPABASE_JWT_SECRET: optional,
   WEB_ORIGIN: z.string().default('http://localhost:3000,http://127.0.0.1:3000'),
-  SWAGGER_ENABLED: flag(true),
+  SWAGGER_ENABLED: z.enum(['true', 'false', '']).optional(),
   PAYMENTS_TEST_MODE: flag(false),
   PAYMENTS_WEBHOOK_SECRET: optional,
   VAPID_PUBLIC_KEY: optional,
   VAPID_PRIVATE_KEY: optional,
-  VAPID_SUBJECT: z.string().default('mailto:admin@example.com'),
+  VAPID_SUBJECT: optional.transform((v) => v ?? 'mailto:admin@example.com'),
 });
 
-export type Env = Omit<z.infer<typeof schema>, 'PAYMENTS_WEBHOOK_SECRET'> & { PAYMENTS_WEBHOOK_SECRET: string };
+export type Env = Omit<z.infer<typeof schema>, 'PAYMENTS_WEBHOOK_SECRET' | 'SWAGGER_ENABLED'> & {
+  PAYMENTS_WEBHOOK_SECRET: string;
+  SWAGGER_ENABLED: boolean;
+};
 export const ENV = Symbol('ENV');
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -32,5 +35,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     const names = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
     throw new Error(`Missing or invalid environment variables: ${names}`);
   }
-  return { ...parsed.data, PAYMENTS_WEBHOOK_SECRET: parsed.data.PAYMENTS_WEBHOOK_SECRET ?? randomBytes(32).toString('hex') };
+  const { data } = parsed;
+  return {
+    ...data,
+    SWAGGER_ENABLED: data.SWAGGER_ENABLED ? data.SWAGGER_ENABLED === 'true' : data.NODE_ENV !== 'production',
+    PAYMENTS_WEBHOOK_SECRET: data.PAYMENTS_WEBHOOK_SECRET ?? randomBytes(32).toString('hex'),
+  };
 }

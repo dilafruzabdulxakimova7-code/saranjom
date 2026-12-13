@@ -24,7 +24,6 @@ function Group({ booking, kind, canAdd }: { booking: BookingDetail; kind: PhotoK
           <li key={photo.id}>
             <a href={photo.url} target="_blank" rel="noreferrer">
               {/* Signed, short-lived storage URL: the Next image optimiser cannot be used. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.url} alt={t('photoAlt', { kind: t(kind), index: i + 1 })} className="aspect-square w-full rounded-xl object-cover" loading="lazy" />
             </a>
           </li>
