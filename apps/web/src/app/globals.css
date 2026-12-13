@@ -67,6 +67,8 @@
   h1, h2, h3 { @apply font-extrabold text-emerald-900; letter-spacing: -0.022em; line-height: 1.18; text-wrap: balance; }
   h4 { @apply font-bold text-emerald-900; }
   p { text-wrap: pretty; }
+  /* A fieldset is as wide as its content by default, which lets a scrolling row widen the whole page. */
+  fieldset { min-width: 0; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-gold-600; }
   button, a, summary, label { touch-action: manipulation; }
   button, [role='tab'], summary { user-select: none; -webkit-user-select: none; }

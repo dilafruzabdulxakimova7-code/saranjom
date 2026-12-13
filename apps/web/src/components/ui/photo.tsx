@@ -39,8 +39,9 @@ export function Photo({ name, sizes = '100vw', className = '', priority, alt }: 
   }
   return (
     <picture className="contents">
-      <source type="image/avif" srcSet={set('avif')} sizes={sizes} />
-      <source type="image/webp" srcSet={set('webp')} sizes={sizes} />
+      {/* Hidden: with `contents` on the picture they would otherwise take gaps in a flex or grid row. */}
+      <source className="hidden" type="image/avif" srcSet={set('avif')} sizes={sizes} />
+      <source className="hidden" type="image/webp" srcSet={set('webp')} sizes={sizes} />
       <img
         ref={ref}
         src={`/images/${photo.name}-${photo.widths[0]}.webp`}

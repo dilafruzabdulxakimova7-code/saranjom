@@ -11,7 +11,7 @@ test('a customer applies, an admin approves and manages the platform', async ({ 
     await page.goto('/uz/account/profile/');
     await main.getByLabel('Telefon').fill('+998 90 111 22 33');
     await main.getByRole('button', { name: 'Saqlash' }).first().click();
-    await expect(main.getByText('Saqlandi')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Saqlandi' })).toBeVisible();
 
     await page.goto('/uz/account/become-cleaner/');
     await main.getByLabel('Tajriba (yil)').fill('2');
@@ -35,6 +35,7 @@ test('a customer applies, an admin approves and manages the platform', async ({ 
     await admin.goto('/uz/admin/applications/');
     const card = panel.getByRole('listitem').filter({ hasText: applicant.email });
     await card.getByRole('button', { name: 'Tasdiqlash' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Tasdiqlash' }).click();
     await expect(card).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('link', { name: 'Tozalovchi paneli' }).first()).toBeAttached();
@@ -42,9 +43,10 @@ test('a customer applies, an admin approves and manages the platform', async ({ 
 
   await test.step('every admin page opens', async () => {
     for (const [route, heading] of [
-      ['', 'Analitika'], ['bookings/', 'Buyurtmalar'], ['users/', 'Foydalanuvchilar'], ['applications/', 'Arizalar'],
-      ['catalog/', 'Xizmat va narxlar'], ['complaints/', 'Shikoyatlar'], ['messages/', 'Murojaatlar'],
-      ['announcements/', 'E’lonlar'], ['settings/', 'Sozlamalar'], ['audit/', 'Audit jurnali'],
+      ['', /,\s*E2E/], ['bookings/', 'Buyurtmalar'], ['analytics/', 'Analitika'], ['customers/', 'Mijozlar'], ['cleaners/', 'Tozalovchilar'],
+      ['users/', 'Foydalanuvchilar va rollar'], ['applications/', 'Arizalar'], ['catalog/', 'Xizmatlar'], ['pricing/', 'Narxlar'], ['areas/', 'Hududlar'],
+      ['payments/', /To‘lov/], ['complaints/', 'Shikoyatlar'], ['reviews/', 'Sharhlar'], ['chats/', 'Chat nazorati'], ['messages/', 'Murojaatlar'],
+      ['announcements/', /E’lon/], ['notifications/', /Bildirishnoma/], ['audit/', 'Audit jurnali'], ['settings/', 'Sozlamalar'], ['profile/', /Profil/], ['security/', /Xavfsizlik/],
     ] as const) {
       await admin.goto(`/uz/admin/${route}`);
       await expect(panel.getByRole('heading', { level: 1, name: heading })).toBeVisible();
@@ -58,8 +60,8 @@ test('a customer applies, an admin approves and manages the platform', async ({ 
   await test.step('admin adds an extra service and saves settings', async () => {
     const slug = `e2e-${Date.now()}`;
     await admin.goto('/uz/admin/catalog/');
-    await panel.getByRole('tab', { name: 'Qo‘shimchalar' }).click();
-    await panel.getByRole('button', { name: 'Yangi qo‘shish' }).click();
+    await panel.getByRole('button', { name: 'Qo‘shimchalar' }).click();
+    await panel.getByRole('button', { name: 'Qo‘shimcha qo‘shish' }).click();
     const dialog = admin.getByRole('dialog');
     await dialog.getByLabel('Kod nomi (lotin)').fill(slug);
     await dialog.getByLabel('Nomi (o‘zbekcha)').fill('Sinov qo‘shimchasi');
@@ -79,7 +81,7 @@ test('a customer applies, an admin approves and manages the platform', async ({ 
   await test.step('admin blocks the user, who loses access at once', async () => {
     await admin.goto('/uz/admin/users/');
     await panel.getByLabel('Ism, email yoki telefon').fill(applicant.email);
-    const row = panel.getByRole('listitem').filter({ hasText: applicant.email });
+    const row = panel.getByRole('row').filter({ hasText: applicant.email });
     await row.getByRole('button', { name: 'Bloklash' }).click();
     await admin.getByRole('dialog').getByRole('button', { name: 'Bloklash' }).click();
     await expect(row.getByRole('button', { name: 'Blokdan chiqarish' })).toBeVisible();

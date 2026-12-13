@@ -10,15 +10,31 @@ test('a guest books, a cleaner does the job and the customer rates it', async ({
   const area = (await db.query(`select id from public.areas where slug = 'yunusobod'`)).rows[0].id as string;
   const street = `E2E ko‘chasi ${Date.now() % 100000}`;
 
-  await test.step('guest fills the order without an account', async () => {
+  const next = () => main.getByRole('button', { name: 'Davom etish' }).click();
+  await test.step('guest goes through the eight steps without an account', async () => {
     await page.goto('/uz/book/');
+    await next();
+    await expect(main.getByRole('alert')).toContainText('xizmat turini tanlang');
+    await main.getByRole('radio', { name: /Kundalik tozalash/ }).check({ force: true });
+    await next();
     await main.getByRole('button', { name: 'Ko‘paytirish: Xonalar' }).click();
-    await main.getByRole('button', { name: 'Davom etish' }).click();
+    await next();
+    await main.getByRole('checkbox').first().check({ force: true });
+    await next();
     await main.getByLabel('Hudud').selectOption(area);
     await main.getByLabel('Ko‘cha va uy').fill(street);
-    await main.getByLabel('Sana').fill(tashkentDay(3));
-    await main.getByLabel('Vaqt').selectOption('10:00');
-    await main.getByRole('button', { name: 'Davom etish' }).click();
+    await next();
+    await main.getByLabel('Boshqa sana').fill(tashkentDay(3));
+    await main.getByRole('radio', { name: '10:00' }).check({ force: true });
+    await next();
+    await expect(main.getByTestId('quote-total').first()).toBeVisible();
+    await next();
+    await main.getByLabel('Izoh').fill('Domofon kodi 12');
+    // Going back keeps the answers.
+    await main.getByRole('button', { name: 'Orqaga' }).click();
+    await next();
+    await expect(main.getByLabel('Izoh')).toHaveValue('Domofon kodi 12');
+    await next();
     await expect(main.getByText(street)).toBeVisible();
   });
 
@@ -59,12 +75,13 @@ test('a guest books, a cleaner does the job and the customer rates it', async ({
 
   await test.step('cleaner accepts the job without seeing the street first', async () => {
     await login(cleaner, cleanerUser.email);
-    await cleaner.goto('/uz/cleaner/');
+    await cleaner.goto('/uz/cleaner/offers/');
     const card = job.getByRole('listitem').filter({ hasText: `№${number} ` });
     await expect(card).toBeVisible();
     await expect(job.getByText(street)).toHaveCount(0);
     await card.getByRole('button', { name: 'Qabul qilish' }).click();
-    await job.getByRole('tab', { name: 'Mening ishlarim' }).click();
+    await expect(cleaner.getByRole('status').filter({ hasText: 'Ish qabul qilindi' })).toBeVisible();
+    await cleaner.goto('/uz/cleaner/jobs/');
     await job.getByRole('link').filter({ hasText: `№${number} ` }).click();
     await expect(job.getByText(street)).toBeVisible();
     await expect(job.getByText('Aziza Karimova')).toBeVisible();
@@ -90,7 +107,10 @@ test('a guest books, a cleaner does the job and the customer rates it', async ({
     await job.getByLabel('Rasm yuklash: Keyingi rasmlar').setInputFiles(await jpeg());
     await expect(job.getByAltText('Keyingi rasmlar — 1-rasm')).toBeVisible();
     await job.getByRole('button', { name: 'Ishni tugatish' }).click();
-    await expect(job.getByText('Yakunlangan', { exact: true })).toBeVisible();
+    const sure = cleaner.getByRole('dialog');
+    await sure.getByLabel('Mijozga hisobot').fill('Hammasi bajarildi');
+    await sure.getByRole('button', { name: 'Ishni tugatish' }).click();
+    await expect(job.getByText('Yakunlangan', { exact: true }).first()).toBeVisible();
   });
 
   await test.step('customer sees the result and rates it', async () => {
@@ -109,7 +129,7 @@ test('a guest books, a cleaner does the job and the customer rates it', async ({
     await expect(job.getByText('Bajarilgan ishlar').first()).toBeVisible();
     await cleaner.goto('/uz/cleaner/profile/');
     await job.getByRole('button', { name: 'Saqlash' }).first().click();
-    await expect(job.getByText('Saqlandi').first()).toBeVisible();
+    await expect(cleaner.getByRole('status').filter({ hasText: /saqlandi/i })).toBeVisible();
   });
   await cleanerContext.close();
 });

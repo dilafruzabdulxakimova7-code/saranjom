@@ -3,7 +3,7 @@ import { createUser, expect, login, test } from './helpers';
 test('is installable and never keeps private data offline', async ({ page, context, request, allow }) => {
   allow.push(/ERR_INTERNET_DISCONNECTED|Failed to fetch|ERR_FAILED/); // going offline on purpose
   const manifest = await (await request.get('/manifest.webmanifest')).json();
-  expect(manifest).toMatchObject({ start_url: '/uz/', display: 'standalone', theme_color: '#0b4f3c' });
+  expect(manifest).toMatchObject({ start_url: '/uz/', display: 'standalone', theme_color: '#073e37' });
   for (const icon of manifest.icons) expect((await request.get(icon.src)).status(), icon.src).toBe(200);
 
   const user = await createUser('customer', 'PWA Foydalanuvchi');

@@ -15,6 +15,7 @@ export function ProfilePage() {
   const t = useTranslations('account');
   const cab = useTranslations('cab');
   const cust = useTranslations('cust');
+  const auth = useTranslations('auth');
   const common = useTranslations('common');
   const errors = useTranslations('errors');
   const toast = useToast();
@@ -38,8 +39,13 @@ export function ProfilePage() {
   };
   return (
     <>
-      <PageHeader title={t('profile')} subtitle={profile.role === 'customer' ? cust('profileLead') : email} />
+      <PageHeader title={t('profile')} subtitle={profile.role === 'customer' ? cust('profileLead') : undefined} />
       <form onSubmit={submit} noValidate className="card grid max-w-2xl gap-4 sm:grid-cols-2">
+        {/* The address is the sign-in name; it cannot be changed here. */}
+        <p className="sm:col-span-2">
+          <span className="label block">{auth('email')}</span>
+          <span className="break-all font-semibold">{email}</span>
+        </p>
         <div className="sm:col-span-2">
           <TextField label={t('fullName')} name="fullName" defaultValue={profile.full_name} autoComplete="name" error={invalid.includes('fullName') ? errors('validation') : null} />
         </div>

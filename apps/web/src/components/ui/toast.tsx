@@ -27,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-3 lg:bottom-6 lg:left-auto lg:right-6 lg:items-end">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-3 lg:bottom-6 lg:left-auto lg:right-6 lg:items-end">
         {toasts.map((toast) => (
           <div key={toast.id} className="animate-pop pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl bg-emerald-950 py-3 pl-4 pr-2 text-sm font-semibold text-white shadow-float">
             {toast.tone === 'success' ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-mint-300" aria-hidden /> : <CircleAlert className="mt-0.5 size-5 shrink-0 text-gold-400" aria-hidden />}
