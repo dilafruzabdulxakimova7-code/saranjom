@@ -1,103 +1,153 @@
 'use client';
-import { type Area, areaInputSchema, type Extra, extraInputSchema, type Service, serviceInputSchema } from '@saranjom/shared';
+import { useQuery } from '@tanstack/react-query';
+import type { Area, Extra, Service } from '@saranjom/shared';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useState } from 'react';
-import type { ZodType } from 'zod';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Alert, ErrorAlert } from '@/components/ui/feedback';
-import { TextArea, TextField } from '@/components/ui/form';
 import { PageHeader } from '@/components/ui/page';
+import { Photo } from '@/components/ui/photo';
 import { Query } from '@/components/ui/query';
+import { DataTable } from '@/components/ui/table';
+import { Tabs } from '@/components/ui/tabs';
+import { photoFor } from '@/features/services/service-card';
 import { api } from '@/lib/api';
 import { useFormat, useLocalized } from '@/lib/format';
-import { useAdminAction, useAdminList } from './use-admin';
+import { type AdminCatalogData, type Item, ItemForm, type Kind, PRICE_FIELDS } from './item-form';
 
-interface AdminCatalog { services: Service[]; extras: Extra[]; areas: Area[] }
-type Kind = keyof AdminCatalog;
-type Item = Service | Extra | Area;
-type FieldType = 'text' | 'long' | 'number';
+const useAdminCatalog = () => useQuery({ queryKey: ['admin-catalog'], queryFn: () => api<AdminCatalogData>('/admin/catalog') });
 
-const FIELDS: Record<Kind, [string, FieldType][]> = {
-  services: [['slug', 'text'], ['nameUz', 'text'], ['nameRu', 'text'], ['descriptionUz', 'long'], ['descriptionRu', 'long'], ['basePrice', 'number'], ['pricePerRoom', 'number'], ['pricePerBathroom', 'number'], ['baseMinutes', 'number'], ['minutesPerRoom', 'number'], ['minutesPerBathroom', 'number'], ['sort', 'number']],
-  extras: [['slug', 'text'], ['nameUz', 'text'], ['nameRu', 'text'], ['price', 'number'], ['minutes', 'number'], ['sort', 'number']],
-  areas: [['slug', 'text'], ['nameUz', 'text'], ['nameRu', 'text'], ['surcharge', 'number'], ['sort', 'number']],
-};
-const SCHEMAS: Record<Kind, ZodType> = { services: serviceInputSchema, extras: extraInputSchema, areas: areaInputSchema };
+interface Editing { kind: Kind; item: Item | null; only?: string[] }
 
-function ItemForm({ kind, item, onDone }: { kind: Kind; item: Item | null; onDone: () => void }) {
+function Editor({ editing, onClose }: { editing: Editing | null; onClose: () => void }) {
   const t = useTranslations('admin');
+  const panel = useTranslations('panel');
   const common = useTranslations('common');
-  const errors = useTranslations('errors');
-  const [invalid, setInvalid] = useState<string[]>([]);
-  const save = useAdminAction<object>('admin-catalog', async (body) => {
-    await api(`/admin/${kind}${item ? `/${item.id}` : ''}`, { method: item ? 'PUT' : 'POST', body });
-    onDone();
-  });
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const body = {
-      ...Object.fromEntries(FIELDS[kind].map(([key, type]) => [key, type === 'number' ? Number(data.get(key) || 0) : String(data.get(key) ?? '')])),
-      isActive: data.get('isActive') === 'on',
-    };
-    const parsed = SCHEMAS[kind].safeParse(body);
-    setInvalid(parsed.success ? [] : parsed.error.issues.map((i) => String(i.path[0])));
-    if (parsed.success) save.mutate(body);
-  };
-  const values = (item ?? {}) as unknown as Record<string, string | number | boolean>;
+  const title = !editing?.item ? t('newItem') : editing.only ? panel('editPrice') : common('edit');
   return (
-    <form onSubmit={submit} noValidate className="space-y-3">
-      {FIELDS[kind].map(([key, type]) => {
-        const props = { label: t(key as 'slug'), name: key, defaultValue: String(values[key] ?? (type === 'number' ? (key === 'baseMinutes' ? 60 : 0) : '')), error: invalid.includes(key) ? errors('validation') : null };
-        return type === 'long' ? <TextArea key={key} {...props} /> : <TextField key={key} {...props} type={type} inputMode={type === 'number' ? 'numeric' : undefined} />;
-      })}
-      <label className="flex min-h-11 items-center gap-3 font-semibold">
-        <input type="checkbox" name="isActive" className="size-5 accent-emerald-800" defaultChecked={item?.isActive ?? true} />
-        {t('active')}
-      </label>
-      {invalid.length > 0 && <Alert>{errors('validation')}</Alert>}
-      <ErrorAlert error={save.error} />
-      <Button type="submit" busy={save.isPending}>{common('save')}</Button>
-    </form>
+    <Dialog open={editing !== null} onClose={onClose} title={title}>
+      {editing && <ItemForm kind={editing.kind} item={editing.item} only={editing.only} onDone={onClose} />}
+    </Dialog>
   );
 }
 
+function Inactive({ item }: { item: Item }) {
+  const t = useTranslations('admin');
+  return item.isActive ? null : <span className="chip ml-2 bg-danger-50 text-danger">{t('inactive')}</span>;
+}
+
+/** What customers can order: descriptions, photos and task lists. Prices have their own page. */
 export function CatalogAdmin() {
   const t = useTranslations('admin');
+  const panel = useTranslations('panel');
+  const menu = useTranslations('menu');
   const common = useTranslations('common');
   const name = useLocalized();
-  const { money } = useFormat();
-  const [kind, setKind] = useState<Kind>('services');
-  const [editing, setEditing] = useState<Item | 'new' | null>(null);
-  const query = useAdminList<AdminCatalog>('admin-catalog', '/admin/catalog');
-  const price = (item: Item) => money('basePrice' in item ? item.basePrice : 'price' in item ? item.price : item.surcharge);
+  const [kind, setKind] = useState<'services' | 'extras'>('services');
+  const [editing, setEditing] = useState<Editing | null>(null);
   return (
     <>
-      <PageHeader title={t('catalog')} actions={<Button onClick={() => setEditing('new')}>{t('newItem')}</Button>} />
-      <div role="tablist" aria-label={t('catalog')} className="mb-4 flex gap-2 overflow-x-auto">
-        {(['services', 'extras', 'areas'] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={kind === k} className={`btn shrink-0 ${kind === k ? 'btn-primary' : 'btn-outline'}`} onClick={() => setKind(k)}>{t(k)}</button>
-        ))}
-      </div>
-      <Query query={query}>
+      <PageHeader title={menu('services')} subtitle={panel('servicesLead')}
+        actions={<Button onClick={() => setEditing({ kind, item: null })}><Plus className="size-4" aria-hidden />{panel(kind === 'services' ? 'addService' : 'addExtra')}</Button>} />
+      <Tabs label={menu('services')} value={kind} onChange={setKind} items={[{ value: 'services', label: t('services') }, { value: 'extras', label: t('extras') }]} />
+      <Query query={useAdminCatalog()}>
         {(data) => (
-          <ul className="space-y-2">
-            {(data[kind] as Item[]).map((item) => (
-              <li key={item.id} className="card flex flex-wrap items-center justify-between gap-3 !p-4">
-                <div>
-                  <p className="font-bold">{name(item)} {!item.isActive && <span className="chip bg-red-50 text-danger">{t('inactive')}</span>}</p>
-                  <p className="text-sm text-muted">{item.slug} · {price(item)}</p>
+          <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            {(data[kind] as (Service | Extra)[]).map((item) => (
+              <li key={item.id} className="card flex items-center gap-3 !p-3">
+                {kind === 'services' && <Photo name={photoFor(item as Service)} alt="" sizes="96px" className="size-20 shrink-0 rounded-xl" />}
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold">{name(item)}<Inactive item={item} /></p>
+                  {'checklist' in item && <p className="line-clamp-2 text-sm text-muted">{name(item, 'description')}</p>}
+                  <p className="text-xs text-muted">{item.slug}{'checklist' in item && ` · ✓ ${item.checklist.length}`}</p>
                 </div>
-                <Button variant="outline" onClick={() => setEditing(item)}>{common('edit')}</Button>
+                <Button variant="outline" onClick={() => setEditing({ kind, item })} aria-label={`${common('edit')}: ${name(item)}`}>{common('edit')}</Button>
               </li>
             ))}
           </ul>
         )}
       </Query>
-      <Dialog open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? t('newItem') : common('edit')}>
-        <ItemForm kind={kind} item={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />
-      </Dialog>
+      <Editor editing={editing} onClose={() => setEditing(null)} />
+    </>
+  );
+}
+
+export function PricingAdmin() {
+  const t = useTranslations('admin');
+  const panel = useTranslations('panel');
+  const menu = useTranslations('menu');
+  const name = useLocalized();
+  const { money } = useFormat();
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const price = (value: number) => <span className="whitespace-nowrap tabular-nums">{money(value)}</span>;
+  const nameCell = (item: Item) => <span className="font-bold">{name(item)}<Inactive item={item} /></span>;
+  const edit = (kind: Kind) => ({
+    header: panel('actions'),
+    align: 'right' as const,
+    cell: (item: Item) => <Button variant="outline" onClick={() => setEditing({ kind, item, only: PRICE_FIELDS[kind] })} aria-label={`${panel('editPrice')}: ${name(item)}`}>{panel('editPrice')}</Button>,
+  });
+  return (
+    <>
+      <PageHeader title={menu('pricing')} subtitle={panel('pricingLead')} />
+      <Query query={useAdminCatalog()}>
+        {(data) => (
+          <div className="space-y-6">
+            <section>
+              <h2 className="mb-3 text-lg">{panel('servicePrices')}</h2>
+              <DataTable label={panel('servicePrices')} rows={data.services} rowKey={(s) => s.id} columns={[
+                { header: panel('name'), cell: nameCell },
+                { header: t('basePrice'), cell: (s: Service) => price(s.basePrice) },
+                { header: t('pricePerRoom'), cell: (s: Service) => price(s.pricePerRoom) },
+                { header: t('pricePerBathroom'), cell: (s: Service) => price(s.pricePerBathroom) },
+                edit('services'),
+              ]} />
+            </section>
+            <div className="grid items-start gap-6 2xl:grid-cols-2">
+              <section>
+                <h2 className="mb-3 text-lg">{panel('extraPrices')}</h2>
+                <DataTable label={panel('extraPrices')} rows={data.extras} rowKey={(e) => e.id} columns={[
+                  { header: panel('name'), cell: nameCell }, { header: t('price'), cell: (e: Extra) => price(e.price) }, edit('extras'),
+                ]} />
+              </section>
+              <section>
+                <h2 className="mb-3 text-lg">{panel('areaPrices')}</h2>
+                <DataTable label={panel('areaPrices')} rows={data.areas.filter((a) => a.isActive)} rowKey={(a) => a.id} columns={[
+                  { header: panel('name'), cell: nameCell }, { header: t('surcharge'), cell: (a: Area) => price(a.surcharge) }, edit('areas'),
+                ]} />
+              </section>
+            </div>
+          </div>
+        )}
+      </Query>
+      <Editor editing={editing} onClose={() => setEditing(null)} />
+    </>
+  );
+}
+
+export function AreasAdmin() {
+  const t = useTranslations('admin');
+  const panel = useTranslations('panel');
+  const menu = useTranslations('menu');
+  const common = useTranslations('common');
+  const name = useLocalized();
+  const { money } = useFormat();
+  const [editing, setEditing] = useState<Editing | null>(null);
+  return (
+    <>
+      <PageHeader title={menu('areas')} subtitle={panel('areasLead')}
+        actions={<Button onClick={() => setEditing({ kind: 'areas', item: null })}><Plus className="size-4" aria-hidden />{panel('addArea')}</Button>} />
+      <Query query={useAdminCatalog()}>
+        {(data) => (
+          <DataTable label={menu('areas')} rows={[...data.areas].sort((a, b) => Number(b.isActive) - Number(a.isActive))} rowKey={(a) => a.id} columns={[
+            { header: panel('name'), cell: (a) => <span className="font-bold">{name(a)}<Inactive item={a} /></span> },
+            { header: t('slug'), cell: (a) => a.slug },
+            { header: t('surcharge'), cell: (a) => <span className="tabular-nums">{money(a.surcharge)}</span> },
+            { header: panel('actions'), align: 'right', cell: (a) => <Button variant="outline" onClick={() => setEditing({ kind: 'areas', item: a })} aria-label={`${common('edit')}: ${name(a)}`}>{common('edit')}</Button> },
+          ]} />
+        )}
+      </Query>
+      <Editor editing={editing} onClose={() => setEditing(null)} />
     </>
   );
 }

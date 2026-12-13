@@ -9,6 +9,7 @@ describe('where a notification leads', () => {
     expect(notificationTarget(of('booking_cancelled', 'b1'), 'cleaner')).toBe('/cleaner/job/?id=b1');
     expect(notificationTarget(of('booking_new', 'b1'), 'admin')).toBe('/admin/booking/?id=b1');
     expect(notificationTarget(of('message', 'b1'), 'cleaner')).toBe('/cleaner/messages/?id=b1');
+    expect(notificationTarget(of('message', 'b1'), 'admin')).toBe('/admin/chats/?id=b1');
     expect(notificationTarget(of('document_reviewed'), 'customer')).toBe('/account/become-cleaner');
     expect(notificationTarget(of('document_reviewed'), 'cleaner')).toBe('/cleaner/documents');
   });

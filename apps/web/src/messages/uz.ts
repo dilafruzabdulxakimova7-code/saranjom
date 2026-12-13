@@ -1,6 +1,7 @@
 import { cabUz } from './cabinet';
 import { pagesUz } from './pages';
 import { staffUz } from './staff';
+import { panelUz } from './panel';
 import { menuUz } from './menu';
 import { siteUz } from './site';
 const uz = {
@@ -9,6 +10,7 @@ const uz = {
   ...pagesUz,
   ...cabUz,
   ...staffUz,
+  ...panelUz,
   meta: { title: 'SARANJOM — uy tozalash xizmati', description: 'Toshkentda tekshirilgan tozalovchilar, aniq narx va onlayn buyurtma.' },
   nav: { services: 'Xizmatlar', pricing: 'Narxlar', how: 'Qanday ishlaydi', about: 'Biz haqimizda', faq: 'Savollar', contact: 'Aloqa', login: 'Kirish', register: 'Ro‘yxatdan o‘tish', logout: 'Chiqish', account: 'Kabinetim', cleanerPanel: 'Tozalovchi paneli', adminPanel: 'Boshqaruv paneli', notifications: 'Bildirishnomalar', book: 'Buyurtma berish', menu: 'Menyu', language: 'Til', skip: 'Asosiy qismga o‘tish' },
   common: { save: 'Saqlash', cancel: 'Bekor qilish', delete: 'O‘chirish', edit: 'Tahrirlash', add: 'Qo‘shish', back: 'Orqaga', next: 'Davom etish', close: 'Yopish', retry: 'Qayta urinish', loading: 'Yuklanmoqda…', waking: 'Server uyg‘onmoqda. Bepul tarifda bu bir daqiqagacha vaqt olishi mumkin.', optional: 'ixtiyoriy', search: 'Qidirish', all: 'Hammasi', saved: 'Saqlandi', sum: 'so‘m', prev: 'Oldingi', nextPage: 'Keyingi', offline: 'Internet aloqasi yo‘q' },

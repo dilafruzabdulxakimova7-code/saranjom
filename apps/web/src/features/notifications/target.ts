@@ -26,7 +26,11 @@ export function notificationTarget(item: { type: string; data: { bookingId?: str
     case 'job_offered':
       return '/cleaner/offers';
     case 'message':
-      return id ? `${HOME[role]}/messages/?id=${id}` : `${HOME[role]}/messages`;
+      // The admin's /admin/messages is the contact inbox; chat monitoring has its own page.
+      {
+        const page = role === 'admin' ? '/admin/chats' : `${HOME[role]}/messages`;
+        return id ? `${page}/?id=${id}` : page;
+      }
     case 'review_new':
       return role === 'cleaner' ? '/cleaner/ratings' : '/admin/reviews';
     default:

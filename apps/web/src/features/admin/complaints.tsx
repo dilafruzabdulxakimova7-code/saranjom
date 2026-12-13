@@ -5,6 +5,7 @@ import { Link } from '@/components/link';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorAlert } from '@/components/ui/feedback';
 import { SelectField, TextArea } from '@/components/ui/form';
+import { Tabs } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/ui/page';
 import { Query } from '@/components/ui/query';
 import { api } from '@/lib/api';
@@ -37,11 +38,15 @@ export function ComplaintsAdmin() {
   const t = useTranslations('admin');
   const booking = useTranslations('booking');
   const { dateTime } = useFormat();
-  const query = useAdminList<Complaint[]>('admin-complaints', '/admin/complaints');
+  const panel = useTranslations('panel');
+  const [status, setStatus] = useState<Complaint['status'] | ''>('');
+  const query = useAdminList<Complaint[]>('admin-complaints', `/admin/complaints${status && `?status=${status}`}`);
   const label = { open: t('open'), in_review: t('inReview'), resolved: t('resolved'), rejected: t('rejected') };
   return (
     <>
-      <PageHeader title={t('complaints')} />
+      <PageHeader title={t('complaints')} subtitle={panel('complaintsLead')} />
+      <Tabs label={t('status')} value={status} onChange={setStatus}
+        items={[{ value: '', label: panel('all') }, { value: 'open', label: label.open }, { value: 'in_review', label: label.in_review }, { value: 'resolved', label: label.resolved }, { value: 'rejected', label: label.rejected }]} />
       <Query query={query}>
         {(items) =>
           items.length === 0 ? <EmptyState title={t('empty')} /> : (

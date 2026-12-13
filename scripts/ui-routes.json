@@ -183,23 +183,55 @@
       "/admin/booking/?id={anyBooking}"
     ],
     [
-      "users",
-      "/admin/users/"
+      "analytics",
+      "/admin/analytics/"
+    ],
+    [
+      "customers",
+      "/admin/customers/"
+    ],
+    [
+      "cleaners",
+      "/admin/cleaners/"
     ],
     [
       "applications",
       "/admin/applications/"
     ],
     [
+      "users",
+      "/admin/users/"
+    ],
+    [
       "catalog",
       "/admin/catalog/"
+    ],
+    [
+      "pricing",
+      "/admin/pricing/"
+    ],
+    [
+      "areas",
+      "/admin/areas/"
+    ],
+    [
+      "payments",
+      "/admin/payments/"
     ],
     [
       "complaints",
       "/admin/complaints/"
     ],
     [
-      "messages",
+      "reviews",
+      "/admin/reviews/"
+    ],
+    [
+      "chats",
+      "/admin/chats/?id={anyBooking}"
+    ],
+    [
+      "inbox",
       "/admin/messages/"
     ],
     [
@@ -207,12 +239,24 @@
       "/admin/announcements/"
     ],
     [
-      "settings",
-      "/admin/settings/"
+      "notifications",
+      "/admin/notifications/"
     ],
     [
       "audit",
       "/admin/audit/"
+    ],
+    [
+      "settings",
+      "/admin/settings/"
+    ],
+    [
+      "profile",
+      "/admin/profile/"
+    ],
+    [
+      "security",
+      "/admin/security/"
     ]
   ]
 }

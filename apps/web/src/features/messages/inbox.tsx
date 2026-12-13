@@ -21,6 +21,7 @@ const HOME = { customer: '/account', cleaner: '/cleaner', admin: '/admin' } as c
 function Inbox() {
   const t = useTranslations('cab');
   const booking = useTranslations('booking');
+  const menu = useTranslations('menu');
   const { dateTime } = useFormat();
   const { profile } = useAuth();
   const selected = useSearchParams().get('id');
@@ -34,7 +35,7 @@ function Inbox() {
 
   return (
     <>
-      <PageHeader title={t('chatsTitle')} />
+      <PageHeader title={role === 'admin' ? menu('chats') : t('chatsTitle')} />
       <Query query={query}>
         {(items) => {
           if (!items.length) {

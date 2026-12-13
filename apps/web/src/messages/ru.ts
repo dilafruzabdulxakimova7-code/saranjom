@@ -1,6 +1,7 @@
 import { cabRu } from './cabinet';
 import { pagesRu } from './pages';
 import { staffRu } from './staff';
+import { panelRu } from './panel';
 import { menuRu } from './menu';
 import { siteRu } from './site';
 import type { Messages } from './uz';
@@ -11,6 +12,7 @@ const ru: Messages = {
   ...pagesRu,
   ...cabRu,
   ...staffRu,
+  ...panelRu,
   meta: { title: 'SARANJOM — уборка квартир', description: 'Проверенные клинеры в Ташкенте, понятная цена и онлайн-заказ.' },
   nav: { services: 'Услуги', pricing: 'Цены', how: 'Как это работает', about: 'О нас', faq: 'Вопросы', contact: 'Контакты', login: 'Войти', register: 'Регистрация', logout: 'Выйти', account: 'Мой кабинет', cleanerPanel: 'Кабинет клинера', adminPanel: 'Панель управления', notifications: 'Уведомления', book: 'Заказать', menu: 'Меню', language: 'Язык', skip: 'Перейти к содержимому' },
   common: { save: 'Сохранить', cancel: 'Отмена', delete: 'Удалить', edit: 'Изменить', add: 'Добавить', back: 'Назад', next: 'Продолжить', close: 'Закрыть', retry: 'Повторить', loading: 'Загрузка…', waking: 'Сервер просыпается. На бесплатном тарифе это может занять до минуты.', optional: 'необязательно', search: 'Поиск', all: 'Все', saved: 'Сохранено', sum: 'сум', prev: 'Предыдущая', nextPage: 'Следующая', offline: 'Нет подключения к интернету' },
