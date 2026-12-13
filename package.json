@@ -15,7 +15,7 @@
     "build:shared": "npm run build -w @saranjom/shared",
     "dev:api": "npm run dev -w @saranjom/api",
     "dev:web": "npm run dev -w @saranjom/web",
-    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "lint": "eslint .",
     "test": "npm run build:shared && npm run test --workspaces --if-present",
     "test:integration": "npm run build:shared && npm run test:integration -w @saranjom/api",
