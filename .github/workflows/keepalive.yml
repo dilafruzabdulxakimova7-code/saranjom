@@ -1,0 +1,21 @@
+name: Keep the free tier awake
+
+# Optional. A free Supabase project is paused after a week without activity; this asks the API to
+# touch the database twice a week. It does nothing until you add the repository variable API_URL
+# (Settings > Secrets and variables > Actions > Variables), e.g. https://saranjom-api.onrender.com
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: vars.API_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the API to check the database
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: curl --fail --silent --show-error --max-time 120 --retry 3 --retry-delay 20 "$API_URL/health/ready"

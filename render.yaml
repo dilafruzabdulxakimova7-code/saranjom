@@ -5,7 +5,7 @@ services:
   - type: web
     name: saranjom-web
     runtime: static
-    buildCommand: npm ci && npm run build:shared && npm run build -w @saranjom/web
+    buildCommand: npm ci --include=dev && npm run build:shared && npm run build -w @saranjom/web
     staticPublishPath: apps/web/out
     autoDeployTrigger: checksPass
     envVars:
