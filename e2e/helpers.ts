@@ -13,6 +13,8 @@ if (!/127\.0\.0\.1|localhost/.test(supabaseUrl) || !/127\.0\.0\.1|localhost/.tes
 
 const admin = createClient(supabaseUrl, value('apps/api/.env', 'SUPABASE_SECRET_KEY'), { auth: { persistSession: false } });
 export const db = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+/** What a browser is given: for tests that talk to Supabase the way the website does. */
+export const localSupabase = { url: supabaseUrl, publishableKey: value('apps/web/.env.local', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') };
 
 export const PASSWORD = 'Test-pass-123';
 export const newEmail = () => `e2e-${randomUUID().slice(0, 12)}@example.test`;

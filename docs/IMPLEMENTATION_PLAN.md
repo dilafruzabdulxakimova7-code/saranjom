@@ -27,7 +27,7 @@ Hisoblar `demo.*@saranjom.test`, parol `Demo-pass-123`. Audit: `node scripts/ui-
 - [x] F5 Tozalovchi kabineti (checklist, hisobot, xizmat turlari, hujjatlar)
 - [x] F6 Admin kabineti (grafiklar, to‘lov, sharh, chat, hujjat)
 - [x] F7 Buyurtma oqimi 8 bosqich
-- [ ] F8 Realtime bildirishnomalar
+- [x] F8 Realtime bildirishnomalar (e2e/realtime: darhol yangilanish va faqat o‘z qatorlari)
 - [ ] F9 Mobil (320–1920), F10 accessibility va performance
 - [x] F11 Xavfsizlik qayta tekshiruvi (`security-auditor`) — S8–S10 tuzatildi va testlandi; S12, S13 ochiq
 - [ ] F12 To‘liq regressiya, tugma tekshiruvi, yakuniy suratlar, hujjatlar

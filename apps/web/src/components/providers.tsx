@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useEffect, useState } from 'react';
 import { ToastProvider } from '@/components/ui/toast';
 import { AuthProvider } from '@/features/auth/auth-provider';
+import { LiveUpdates } from '@/features/notifications/live';
 import { Pwa } from '@/features/pwa/pwa';
 import { ApiError } from '@/lib/api';
 import { MESSAGES } from '@/lib/i18n';
@@ -30,6 +31,7 @@ export function Providers({ locale, children }: { locale: Locale; children: Reac
       <QueryClientProvider client={client}>
         <AuthProvider>
           <ToastProvider>{children}</ToastProvider>
+          <LiveUpdates />
           <Pwa />
         </AuthProvider>
       </QueryClientProvider>

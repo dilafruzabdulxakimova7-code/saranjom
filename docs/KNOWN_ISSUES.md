@@ -22,7 +22,8 @@ Sana: 2026-12-14.
 
 - Onlayn to‘lov yo‘q: naqd va faqat sinov kartasi. Payme/Click uchun tadbirkor hisobi kerak.
 - SMS yo‘q. Email faqat kirish kodlari uchun; buyurtma xabarlari ilova ichida va push orqali.
-- Chat va ro‘yxatlar har bir necha soniyada yangilanadi (real vaqtli ulanish yo‘q).
+- Yangi bildirishnoma kelganda ekran darhol yangilanadi (Supabase Realtime). Ulanish uzilsa, ro‘yxatlar 5–60 soniyada
+  bir so‘rab yangilanadi; uzilish paytidagi voqealar qayta yuborilmaydi.
 - Tozalovchining haftalik jadvali faqat admin uchun maslahat: yangi ish xabari hududdagi hamma faol
   tozalovchiga boradi.
 - Tozalovchi kelmay qolsa avtomatik choralar yo‘q: admin **Analitika → Kechikayotgan ishlar** dan ko‘rib,

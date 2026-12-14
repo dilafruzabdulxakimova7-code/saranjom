@@ -5,6 +5,7 @@
    │  statik fayllar            Render Static Site  (apps/web, uxlamaydi)
    │
    ├── katalog, profil, o‘qilmaganlar soni ──► Supabase (publishable key + RLS, faqat o‘qish)
+   ├── o‘z bildirishnomalari (jonli, wss) ───► Supabase Realtime (RLS), uzilsa polling
    ├── ro‘yxatdan o‘tish, login, email kodi ─► Supabase Auth ──► SMTP
    └── barcha o‘zgartirishlar ──────────────► API (apps/api, NestJS, Render)
                                                  ├── Postgres (session pooler)

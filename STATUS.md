@@ -37,4 +37,4 @@ Tekshiruvlar o‘tdi ([TEST_REPORT.md](docs/TEST_REPORT.md)). Qolgani:
 
 ## Keyinroq
 
-Haqiqiy to‘lov, SMS, server tomonda rasm tozalash, admin MFA, real vaqtli chat, haqiqiy qurilmalarda sinov.
+Haqiqiy to‘lov, SMS, server tomonda rasm tozalash, admin MFA, haqiqiy qurilmalarda sinov.
