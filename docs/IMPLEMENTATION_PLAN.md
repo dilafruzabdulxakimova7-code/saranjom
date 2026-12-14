@@ -29,7 +29,7 @@ Hisoblar `demo.*@saranjom.test`, parol `Demo-pass-123`. Audit: `node scripts/ui-
 - [x] F7 Buyurtma oqimi 8 bosqich
 - [ ] F8 Realtime bildirishnomalar
 - [ ] F9 Mobil (320–1920), F10 accessibility va performance
-- [ ] F11 Xavfsizlik qayta tekshiruvi (`security-auditor`) — kod o‘qildi va tuzatildi; testlar, `npm audit` kutmoqda
+- [x] F11 Xavfsizlik qayta tekshiruvi (`security-auditor`) — S8–S10 tuzatildi va testlandi; S12, S13 ochiq
 - [ ] F12 To‘liq regressiya, tugma tekshiruvi, yakuniy suratlar, hujjatlar
 - [ ] F13 Demo deploy — **foydalanuvchi hisoblari kerak** (docs/DEPLOYMENT.md)
 

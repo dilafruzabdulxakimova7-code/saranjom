@@ -7,7 +7,7 @@ haqiqiy deploy tekshirilmagan.
 
 | Xavf | Himoya | Qanday tekshirildi |
 |---|---|---|
-| Begona ma’lumotni o‘qish | RLS barcha jadvallarda; brauzer buyurtma, manzil va chatni bazadan to‘g‘ridan-to‘g‘ri o‘qiy olmaydi; API egalikni tekshiradi, begonaga 404 | `rls.int-spec`, `bookings.int-spec` (pastdagi S8–S10 o‘zgarishlari hali ishga tushirilmagan) |
+| Begona ma’lumotni o‘qish | RLS barcha jadvallarda; brauzer buyurtma, manzil va chatni bazadan to‘g‘ridan-to‘g‘ri o‘qiy olmaydi; API egalikni tekshiradi, begonaga 404 | `rls.int-spec`, `bookings.int-spec` |
 | Tokensiz / soxta token | Supabase JWT imzosi, issuer, audience; `alg` ro‘yxati | `auth.int-spec`, `authorization.int-spec` |
 | Himoyasiz qolib ketgan route | Swagger’dagi har bir route avtomatik tekshiriladi | `authorization.int-spec` |
 | Rolni o‘zi o‘zgartirish | Brauzerda yozish huquqi yo‘q; metadata’dagi `role` e’tiborsiz | `auth.int-spec`, `rls.int-spec` |
@@ -27,7 +27,8 @@ Admin amallari (rol, bloklash, tayinlash, katalog, sozlama, ariza, shikoyat, e�
 
 ## Kabinetlar qo‘shilgandan keyingi qayta tekshiruv (2026-12-13)
 
-Usul: faqat **kodni o‘qish**. Server ishga tushirilmadi, so‘rov yuborilmadi, testlar ham ishga tushirilmadi.
+Usul: **kodni o‘qish**. S8–S10 tuzatishlari 2026-12-14 da testlar bilan tasdiqlandi: tuzatishsiz 5 ta test yiqiladi,
+tuzatish bilan o‘tadi.
 
 | ID | Daraja | Kim, qanday, nima oladi | Tuzatish |
 |---|---|---|---|
@@ -38,8 +39,7 @@ Usul: faqat **kodni o‘qish**. Server ishga tushirilmadi, so‘rov yuborilmadi,
 | S12 | Past | Admin shaxsni tasdiqlovchi hujjatlarni ko‘rgani audit jurnaliga yozilmaydi (chat ochilgani yoziladi) | Ochiq |
 | S13 | Past | Ochiq buyurtma, rasm va hujjat limitlari “sanab, keyin yozish” tarzida: bir vaqtda ko‘p so‘rov bilan bir nechtaga oshirish mumkin. Bitta foydalanuvchining push obunalari soni cheklanmagan | Ochiq |
 
-Bu tekshiruvda qaralmadi: ishlayotgan ilova, paketlar zaifligi (`npm audit` qayta ishga tushirilmadi), Supabase
-loyiha sozlamalari.
+Bu tekshiruvda qaralmadi: hosting’dagi ilova va Supabase loyiha sozlamalari. `npm audit` — 0 (2026-12-14).
 
 ## Qolgan xavflar
 

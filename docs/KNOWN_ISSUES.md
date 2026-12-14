@@ -1,16 +1,6 @@
 # Ma’lum kamchiliklar va qilinmagan ishlar
 
-Sana: 2026-12-13.
-
-## Eng avval bajarilishi kerak
-
-Quyidagilar yozilgan, lekin **hali ishga tushirilmagan** (foydalanuvchi sinovni to‘xtatishni so‘ragan, chunki
-kompyuterda boshqa loyiha ishlayotgan edi):
-
-- `20261215000100_no_direct_reads.sql` migratsiyasi hech bir bazaga qo‘llanmagan.
-- Maxfiylik tuzatishlari ([SECURITY.md](SECURITY.md) S8–S10) va ularning testlari ishga tushirilmagan; tuzatishdan
-  keyin typecheck, lint va build ham qilinmagan.
-- Zaxira skriptiga qo‘shilgan hujjatlar papkasi sinalmagan.
+Sana: 2026-12-14.
 
 ## Hali qilinmagan / tekshirilmagan
 

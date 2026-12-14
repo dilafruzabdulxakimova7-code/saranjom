@@ -1,6 +1,6 @@
 # SARANJOM — loyiha holati
 
-Oxirgi yangilanish: 2026-12-13.
+Oxirgi yangilanish: 2026-12-14.
 
 ## Ish tartibi
 
@@ -11,7 +11,7 @@ Tashqi hisoblarga oid amallar (GitHub push, Supabase, Render) oldidan so‘ralad
 ## SARANJOM 2.0 (`feature/saranjom-2`)
 
 Bajarilgan: yangi dizayn va ommaviy sayt, uchta kabinet, 8 bosqichli buyurtma, xavfsizlik uchun kod ko‘rigi.
-To‘xtab turibdi: hamma sinovlar (foydalanuvchi qarori — boshqa loyihaga xalaqit bermaslik uchun). Qolgani:
+Tekshiruvlar o‘tdi ([TEST_REPORT.md](docs/TEST_REPORT.md)). Qolgani:
 [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) va [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 
 ## 1.0 bosqichlari

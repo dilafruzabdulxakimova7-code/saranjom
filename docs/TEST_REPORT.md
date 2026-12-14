@@ -1,20 +1,24 @@
 # Test hisoboti
 
-Sana: 2026-12-13. Muhit: Windows 11, Node 24.20, lokal Supabase (Docker), Chromium (Playwright 1.66).
+Sana: 2026-12-14. Muhit: Windows 11, Node 24.20, lokal Supabase (Docker), Chromium (Playwright 1.66).
 
 ## SARANJOM 2.0 (`feature/saranjom-2`) — hozirgi holat
 
-| Tekshiruv | Natija | Qaysi kodda |
-|---|---|---|
-| `npm run typecheck`, `npm run lint` | toza | `02a6870` |
-| Unit testlar | **73 / 73** (shared 35, api 21, web 17) | buyurtma oqimi tayyor bo‘lganda (`02a6870` dan sal oldin) |
-| API integratsiya + RLS + auth | **77 / 77** | tozalovchi kabineti (`846ddcd`) |
-| Brauzer testlari (E2E) | **17 / 17** | buyurtma oqimi tayyor bo‘lganda (`02a6870` dan sal oldin) |
-| Build | o‘tdi | o‘sha payt; `02a6870` va undan keyin qayta qilinmagan |
-| Sir qidiruvi | toza | `6bab8c9` |
+| Tekshiruv | Natija |
+|---|---|
+| `npm run typecheck`, `npm run lint` | toza |
+| Unit testlar | **73 / 73** (shared 35, api 21, web 17) |
+| API integratsiya + RLS + auth | **82 / 82** |
+| Brauzer testlari (E2E) | **17 / 17** |
+| Build | o‘tdi |
+| Zaxiradan tiklash | o‘tdi: 28 jadval, 51 638 qator mos |
+| Zaxira `--photos` | 116 ta rasm va 5 ta hujjat yuklab olindi |
+| Sir qidiruvi | toza |
+| `npm audit` | 0 zaiflik |
+| Linux’da toza o‘rnatish, build, unit testlar (Node 24, Debian konteyneri) | o‘tdi |
 
-`6bab8c9` (maxfiylik tuzatishi) va uning 5 ta yangi testi **ishga tushirilmagan** — [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-Zaxiradan tiklash, `npm audit` va Linux build 2.0 uchun qayta bajarilmagan; quyidagi jadval — 1.0 natijalari.
+Hammasi `a4787e9` kodida. Maxfiylik tuzatishi (`6bab8c9`) alohida tekshirildi: tuzatish vaqtincha qaytarilganda
+uning 5 ta yangi testi yiqildi, qaytarib qo‘yilganda o‘tdi.
 
 ## 1.0 yakuniy natijalari
 
