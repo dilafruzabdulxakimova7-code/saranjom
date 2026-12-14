@@ -52,7 +52,7 @@ export function ColumnChart({ label, points, format, tick = format }: { label: s
         </div>
         <span />
         <ul className="mt-1.5 flex gap-0.5 text-[11px] tabular-nums text-muted" aria-hidden>
-          {points.map((p, i) => <li key={p.key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">{(points.length - 1 - i) % every === 0 ? p.label : ''}</li>)}
+          {points.map((p, i) => <li key={p.key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">{(points.length - 1 - i) % every === 0 && <span className={(points.length - 1 - i) % (every * 2) ? 'max-sm:hidden' : ''}>{p.label}</span>}</li>)}
         </ul>
       </div>
     </figure>

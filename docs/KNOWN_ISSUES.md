@@ -12,8 +12,11 @@ Sana: 2026-12-14.
   va Firefox sinalmagan.
 - Push xabarning qurilmaga yetib borishi sinalmagan.
 - Yuklama/tezlik testi va maxsus imkoniyatlar (accessibility) auditi o‘tkazilmagan.
-- 320–1920 kengliklarning hammasida to‘liq ko‘rik o‘tkazilmagan: kabinetlar 390 va 1440 px da, buyurtma oqimi
-  320, 390 va 1440 px da tekshirilgan.
+- Ekran o‘lchamlari ko‘rigi (320–1920) tugamagan: ommaviy, mijoz va tozalovchi sahifalari suratga olindi, admin
+  sahifalarining bir qismi qoldi (xotira tugab, ko‘rik to‘xtadi). Suratlardan tanlab ko‘rildi.
+- 320 px da topilgan kamchiliklar (narx hisoblagichi, ish jadvali, hududlar ro‘yxati, katta summalar, pastki menyu,
+  grafik sanalari) kodda tuzatildi, lekin **brauzerda hali qayta tekshirilmagan**; brauzer testlari ham bu
+  o‘zgarishdan keyin ishga tushirilmagan.
 - Lokal bazada avtomatik testlardan qolgan ma’lumot bor, shuning uchun admin grafiklari haqiqiyga o‘xshamaydi.
 - Docker image va `docker-compose` (VPS yo‘li) sinalmagan.
 - Mustaqil xavfsizlik tekshiruvi (pentest) yo‘q — [SECURITY.md](SECURITY.md) dagi qolgan xavflarga qarang.

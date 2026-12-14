@@ -120,7 +120,7 @@ export function AppShell({ area, home, groups, children }: { area: string; home:
           {tabs.map((item) => (
             <li key={item.href} className="min-w-0 flex-1">
               <Link href={item.href} aria-current={isActive(item) ? 'page' : undefined}
-                className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-bold ${isActive(item) ? 'text-emerald-900' : 'text-muted'}`}>
+                className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-bold tracking-tight min-[360px]:text-[11px] min-[360px]:tracking-normal ${isActive(item) ? 'text-emerald-900' : 'text-muted'}`}>
                 <span className={`grid h-7 w-12 place-items-center rounded-full ${isActive(item) ? 'bg-mint-100' : ''}`}><item.Icon className="size-5" aria-hidden /></span>
                 <span className="max-w-full truncate">{item.short ?? item.label}</span>
                 {!!item.badge && <span className="absolute right-[18%] top-1.5 min-w-4.5 rounded-full bg-gold-400 px-1 text-[10px] font-extrabold leading-4.5 text-emerald-950">{item.badge}</span>}
@@ -129,7 +129,7 @@ export function AppShell({ area, home, groups, children }: { area: string; home:
           ))}
           <li className="min-w-0 flex-1">
             <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more}
-              className={`flex min-h-16 w-full flex-col items-center justify-center gap-1 text-[11px] font-bold ${current && !current.tab ? 'text-emerald-900' : 'text-muted'}`}>
+              className={`flex min-h-16 w-full flex-col items-center justify-center gap-1 text-[10px] font-bold tracking-tight min-[360px]:text-[11px] min-[360px]:tracking-normal ${current && !current.tab ? 'text-emerald-900' : 'text-muted'}`}>
               <span className={`grid h-7 w-12 place-items-center rounded-full ${current && !current.tab ? 'bg-mint-100' : ''}`}><Ellipsis className="size-5" aria-hidden /></span>
               {t('more')}
             </button>

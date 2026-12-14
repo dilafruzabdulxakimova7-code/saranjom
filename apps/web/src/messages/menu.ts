@@ -8,7 +8,7 @@ export const menuUz = {
     applications: 'Arizalar', services: 'Xizmatlar', pricing: 'Narxlar', complaints: 'Shikoyatlar', ratingsAdmin: 'Sharhlar', chats: 'Chat nazorati',
     inbox: 'Murojaatlar', announcements: 'E’lon yuborish', analytics: 'Analitika', audit: 'Audit jurnali', settings: 'Sozlamalar',
     groupWork: 'Ish', groupAccount: 'Hisob', groupPeople: 'Odamlar', groupCatalog: 'Katalog', groupControl: 'Nazorat', groupSystem: 'Tizim',
-    customerArea: 'Mijoz kabineti', tabHome: 'Asosiy', tabOrders: 'Buyurtmalar', tabNew: 'Buyurtma', tabOffers: 'Takliflar', cleanerArea: 'Tozalovchi paneli', adminArea: 'Boshqaruv markazi',
+    customerArea: 'Mijoz kabineti', tabHome: 'Asosiy', tabOrders: 'Buyurtmalar', tabNew: 'Yangi', tabOffers: 'Takliflar', cleanerArea: 'Tozalovchi paneli', adminArea: 'Boshqaruv markazi',
   },
 };
 

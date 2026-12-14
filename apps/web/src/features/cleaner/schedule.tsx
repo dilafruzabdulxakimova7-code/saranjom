@@ -57,7 +57,7 @@ function ScheduleForm({ profile }: { profile: CleanerProfile }) {
               {label}
             </label>
             {value && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input type="time" className="input !w-36" aria-label={`${label}: ${t('from')}`} value={value.startTime} onChange={(e) => set(weekday, { startTime: e.target.value, endTime: value.endTime })} />
                 <span aria-hidden>–</span>
                 <input type="time" className="input !w-36" aria-label={`${label}: ${t('to')}`} value={value.endTime} onChange={(e) => set(weekday, { startTime: value.startTime, endTime: e.target.value })} />
