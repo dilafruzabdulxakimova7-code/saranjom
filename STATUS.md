@@ -1,6 +1,8 @@
 # SARANJOM — loyiha holati
 
-Oxirgi yangilanish: 2026-12-14.
+Oxirgi yangilanish: 2026-12-15.
+
+Email kodlari uchun Google Apps Script yo‘li qo‘shildi ([EMAIL_APPS_SCRIPT.md](docs/EMAIL_APPS_SCRIPT.md)).
 
 ## Ish tartibi
 
@@ -30,9 +32,9 @@ Tekshiruvlar o‘tdi ([TEST_REPORT.md](docs/TEST_REPORT.md)). Qolgani:
 
 ## Foydalanuvchidan kerak
 
-1. GitHub hisobi va bo‘sh `saramjon` repozitoriysi.
-2. Supabase loyihasi (kalitlar chatga emas, Render va `.env` ga).
-3. Email uchun: Gmail ilova paroli yoki domen + Brevo/Resend.
+1. GitHub’ga push (https://github.com/dilafruzabdulxakimova7-code/saranjom).
+2. Supabase loyihasi, Frankfurt (kalitlar chatga emas, Render va `.env` ga).
+3. Google Apps Script’ni joylash va Supabase’da Send Email hook’ni yoqish.
 4. Render hisobi.
 
 ## Keyinroq

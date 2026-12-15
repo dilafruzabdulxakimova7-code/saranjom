@@ -19,6 +19,9 @@ Sana: 2026-12-15.
   ([DEPLOYMENT.md](DEPLOYMENT.md)).
 - GitHub Actions hali bir marta ham ishga tushmagan (birinchi push’da ishlaydi).
 - Haqiqiy SMTP orqali xat yuborish sinalmagan — faqat lokal test pochtasi.
+- Google Apps Script orqali xat yuborish haqiqiy Supabase va Gmail’da sinalmagan (funksiya va skript mantig‘i
+  soxta muhitda tekshirilgan). Kuniga 100 ta xat cheklovi bor; yuborilmasa foydalanuvchiga xato ko‘rinmaydi,
+  u “qayta yuborish”ni bosadi.
 - Haqiqiy telefonda sinalmagan. PWA va mobil ko‘rinish faqat Chromium (Pixel 7 emulyatsiyasi) da; iPhone/Safari
   va Firefox sinalmagan.
 - Push xabarning qurilmaga yetib borishi sinalmagan.

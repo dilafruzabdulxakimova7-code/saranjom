@@ -15,7 +15,7 @@ Taxminan 45–60 daqiqa oladi.
 | API (server) | Render **Web Service**, Free | 15 daqiqa jimlikdan keyin uxlaydi, uyg‘onishi ~1 daqiqa |
 | Baza, login, rasmlar | **Supabase** Free | 1 hafta faoliyat bo‘lmasa to‘xtatib qo‘yadi |
 | Kod va avtomatik tekshiruv | **GitHub** | Har push’da testlar ishlaydi |
-| Email kodlari | Supabase + SMTP (Gmail yoki Brevo) | Ro‘yxatdan o‘tish kodi |
+| Email kodlari | Supabase + Google Apps Script (yoki SMTP) | Ro‘yxatdan o‘tish kodi |
 
 Bepul tarif 24/7 kafolat bermaydi. Haqiqiy mijozlar bilan ishlashdan oldin [KNOWN_ISSUES.md](KNOWN_ISSUES.md) ni o‘qing.
 
@@ -24,14 +24,12 @@ Bepul tarif 24/7 kafolat bermaydi. Haqiqiy mijozlar bilan ishlashdan oldin [KNOW
 ## 1. GitHub
 
 1. https://github.com da hisob oching.
-2. O‘ng yuqoridagi **+ → New repository**. Nomi: `saramjon`. **Private** tanlang.
-   README, .gitignore, license **qo‘shmang** (ular loyihada bor). **Create repository**.
-3. Kompyuteringizda `D:\Projects\saramjon` papkasida terminal oching va (`USERNAME` o‘rniga o‘zingiznikini yozing):
+2. Repozitoriy: https://github.com/dilafruzabdulxakimova7-code/saranjom
+3. Kompyuteringizda `D:\Projects\saramjon` papkasida terminal oching:
 
 ```powershell
-git remote add origin https://github.com/USERNAME/saramjon.git
-git push -u origin main
-git push -u origin develop
+git remote -v                     # origin yuqoridagi manzil bo‘lishi kerak
+git push -u origin main develop feature/saranjom-2
 ```
 
 Birinchi push’da brauzer ochilib, GitHub’ga kirishni so‘raydi.
@@ -63,7 +61,7 @@ npx supabase link --project-ref SIZNING_PROJECT_REF
 npx supabase db push
 ```
 
-`link` baza parolini so‘raydi. `db push` bajariladigan migratsiyalarni (hozir 4 ta) ko‘rsatadi — `Y` bosing.
+`link` baza parolini so‘raydi. `db push` bajariladigan migratsiyalarni (hozir 5 ta) ko‘rsatadi — `Y` bosing.
 
 Tekshirish: Supabase’da **Table Editor** → `services` jadvalida 5 ta xizmat, `areas` da 12 ta hudud bo‘lishi kerak.
 **Storage** bo‘limida `booking-photos` bucket (Private) paydo bo‘ladi.
@@ -86,7 +84,10 @@ raqamli uzun parol tanlang.
 
 > **“Direct connection” satrini ishlatmang:** u faqat IPv6’da ishlaydi, Render esa IPv6’ga chiqa olmaydi.
 
-### 2.3. Email yuborish (SMTP) — shart
+### 2.3. Email yuborish — shart
+
+**Tanlangan yo‘l: Google Apps Script** — [EMAIL_APPS_SCRIPT.md](EMAIL_APPS_SCRIPT.md). Shunda quyidagi SMTP
+bo‘limi va 2.4 dagi shablonlar kerak bo‘lmaydi. SMTP — zaxira yo‘l:
 
 Supabase’ning o‘z pochtasi faqat loyiha a’zolariga va soatiga 2 ta xat yuboradi. Mijozlarga kod borishi
 uchun o‘z SMTP’ingizni ulang. Ikki yo‘ldan birini tanlang.
@@ -131,7 +132,7 @@ yuqoridagi oynaga ularning host/port/login/parolini yozing. Domensiz yuborilgan 
 ## 3. Render
 
 1. https://render.com → **GitHub bilan** ro‘yxatdan o‘ting. Karta **shart emas**; Free tarifda qoling.
-2. **New → Blueprint** → `saramjon` repozitoriysini tanlang. Render `render.yaml` ni o‘qib,
+2. **New → Blueprint** → `saranjom` repozitoriysini tanlang. Render `render.yaml` ni o‘qib,
    ikkita xizmat ko‘rsatadi: `saranjom-web` va `saranjom-api`.
 3. So‘ralgan qiymatlarni kiriting:
 
