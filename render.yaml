@@ -6,7 +6,7 @@ services:
     name: saranjom-web
     runtime: static
     buildCommand: npm ci --include=dev && npm run build:shared && npm run build -w @saranjom/web
-    staticPublishPath: apps/web/out
+    staticPublishPath: frontend/out
     autoDeployTrigger: checksPass
     envVars:
       - key: NODE_VERSION
@@ -53,7 +53,7 @@ services:
     plan: free
     region: frankfurt
     buildCommand: npm ci --include=dev && npm run build:shared && npm run build -w @saranjom/api
-    startCommand: node apps/api/dist/main.js
+    startCommand: node backend/dist/main.js
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:

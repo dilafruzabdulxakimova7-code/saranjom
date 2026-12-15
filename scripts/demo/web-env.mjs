@@ -1,4 +1,4 @@
-// Edits named lines of apps/web/.env.local and nothing else.
+// Edits named lines of frontend/.env.local and nothing else.
 const lines = (text) => text.split(/\r?\n/).filter((line, i, all) => line !== '' || i < all.length - 1);
 const nameOf = (line) => /^([A-Z0-9_]+)=/.exec(line)?.[1];
 const join = (list) => (list.length ? `${list.join('\n')}\n` : '');

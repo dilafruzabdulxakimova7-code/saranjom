@@ -2,12 +2,12 @@
 
 ```
  Brauzer / PWA
-   │  statik fayllar            Render Static Site  (apps/web, uxlamaydi)
+   │  statik fayllar            Render Static Site  (frontend, uxlamaydi)
    │
    ├── katalog, profil, o‘qilmaganlar soni ──► Supabase (publishable key + RLS, faqat o‘qish)
    ├── o‘z bildirishnomalari (jonli, wss) ───► Supabase Realtime (RLS), uzilsa polling
    ├── ro‘yxatdan o‘tish, login, email kodi ─► Supabase Auth ──► SMTP
-   └── barcha o‘zgartirishlar ──────────────► API (apps/api, NestJS, Render)
+   └── barcha o‘zgartirishlar ──────────────► API (backend, NestJS, Render)
                                                  ├── Postgres (session pooler)
                                                  └── Storage (secret key, private bucket)
 ```
@@ -25,12 +25,12 @@
 
 **`packages/shared`** — turlar, narx formulasi, buyurtma holatlari, zod sxemalari.
 
-**`apps/api/src/modules`** — `profiles`, `addresses`, `catalog`, `bookings`, `cleaners`, `messaging`, `reviews`,
+**`backend/src/modules`** — `profiles`, `addresses`, `catalog`, `bookings`, `cleaners`, `messaging`, `reviews`,
 `complaints`, `notifications`, `payments`, `uploads`, `documents`, `dashboard`, `public`, `admin`, `contact`,
 `health`.
 Umumiy qism `common/`: token tekshirish, rollar, baza, xatolar, validatsiya, audit.
 
-**`apps/web/src/features`** — `public`, `services`, `pricing`, `auth`, `booking`, `chat`, `messages`, `account`,
+**`frontend/src/features`** — `public`, `services`, `pricing`, `auth`, `booking`, `chat`, `messages`, `account`,
 `favorites`, `payments`, `documents`, `notifications`, `security`, `cleaner`, `admin`, `pwa`. Sahifalar (`app/`) faqat shu modullarni ulaydi.
 
 Master reja dagi “Users, Roles, Assignments, Analytics, Audit Logs” alohida modul qilinmadi: foydalanuvchi

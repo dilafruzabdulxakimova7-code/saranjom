@@ -248,8 +248,8 @@ Docker o‘rnatilgan Linux serverda:
 
 ```bash
 cp .env.example .env                                  # domenlarni yozing
-cp apps/api/.env.example apps/api/.env.production     # qiymatlarni to‘ldiring, NODE_ENV=production
-# apps/web/.env.local ni to‘ldiring (NEXT_PUBLIC_API_URL=https://api.domeningiz)
+cp backend/.env.example backend/.env.production     # qiymatlarni to‘ldiring, NODE_ENV=production
+# frontend/.env.local ni to‘ldiring (NEXT_PUBLIC_API_URL=https://api.domeningiz)
 npm ci && npm run build
 docker compose up -d --build
 ```

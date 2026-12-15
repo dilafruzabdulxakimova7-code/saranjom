@@ -15,7 +15,7 @@ const patterns = [
 ];
 // Local values that must never be copied into the repository. Public settings are not listed.
 const secretNames = ['SUPABASE_SECRET_KEY', 'VAPID_PRIVATE_KEY', 'PAYMENTS_WEBHOOK_SECRET', 'SUPABASE_JWT_SECRET'];
-for (const env of ['apps/api/.env', '.env']) {
+for (const env of ['backend/.env', '.env']) {
   if (!existsSync(env)) continue;
   for (const line of readFileSync(env, 'utf8').split('\n')) {
     const [, name, value] = /^([A-Z_]+)=(.+)$/.exec(line.trim()) ?? [];

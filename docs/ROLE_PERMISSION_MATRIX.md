@@ -1,7 +1,7 @@
 # Rollar, ruxsatlar va buyurtma jarayoni
 
 GUEST — rol emas, tizimga kirmagan holat. Rol `profiles.role` da; har so‘rovda bazadan o‘qiladi
-(`apps/api/src/common/auth.ts`). Brauzerdagi tekshiruv faqat qulaylik uchun.
+(`backend/src/common/auth.ts`). Brauzerdagi tekshiruv faqat qulaylik uchun.
 
 ## Ruxsatlar
 

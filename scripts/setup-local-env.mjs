@@ -1,4 +1,4 @@
-// Writes apps/api/.env and apps/web/.env.local for the local Supabase stack. Values are not printed.
+// Writes backend/.env and frontend/.env.local for the local Supabase stack. Values are not printed.
 import { execSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { generateVAPIDKeys } from 'web-push';
@@ -13,7 +13,7 @@ const secret = status.SECRET_KEY ?? status.SERVICE_ROLE_KEY;
 if (!publishable || !secret) throw new Error('Local Supabase keys not found. Is `npx supabase start` running?');
 
 const files = {
-  'apps/api/.env': `NODE_ENV=development
+  'backend/.env': `NODE_ENV=development
 PORT=4000
 SUPABASE_URL=${status.API_URL}
 SUPABASE_SECRET_KEY=${secret}
@@ -23,7 +23,7 @@ PAYMENTS_TEST_MODE=true
 VAPID_PUBLIC_KEY=${vapid.publicKey}
 VAPID_PRIVATE_KEY=${vapid.privateKey}
 `,
-  'apps/web/.env.local': `NEXT_PUBLIC_API_URL=http://localhost:4000
+  'frontend/.env.local': `NEXT_PUBLIC_API_URL=http://localhost:4000
 NEXT_PUBLIC_SUPABASE_URL=${status.API_URL}
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${publishable}
 NEXT_PUBLIC_PAYMENTS_TEST_MODE=true

@@ -40,7 +40,7 @@ demo ma’lumot bilan (`scripts/seed-demo.mjs`), mehmon, mijoz, tozalovchi va ad
 
 - **F1 (Medium, Kuzatilgan):** integratsiya testlari yaratgan `t-…` hududlari bazada faol qoladi va ommaviy
   narxlar sahifasida hamda tozalovchi formalarida chiqadi (lokal bazada). Testlar o‘zidan keyin tozalashi kerak.
-- **F2 (Medium, Kodda):** `apps/api/.../admin.controller.ts` — bloklangan tozalovchining `in_progress` ishi
+- **F2 (Medium, Kodda):** `backend/.../admin.controller.ts` — bloklangan tozalovchining `in_progress` ishi
   qaytarilmaydi; tozalovchi API’ga kira olmagani uchun ish osilib qoladi (faqat admin bekor qila oladi).
 - **F3 (Low, Kodda):** aloqa murojaatini “ko‘rildi” qilish audit jurnaliga yozilmaydi.
 

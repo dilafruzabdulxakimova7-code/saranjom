@@ -10,7 +10,7 @@ Sana: 2026-12-15.
 - Demo faqat lokal Supabase’da ishlaydi; internetdagi namoyish uchun alohida yo‘l yo‘q.
 - Lokal bazada avtomatik testlardan qolgan ma’lumot bo‘lsa, u admin ro‘yxatlarida demo yozuvlar bilan aralashib
   ko‘rinadi. Toza ko‘rinish uchun `npm run db:reset` (hamma lokal ma’lumotni o‘chiradi).
-- `demo:seed` dan keyin `apps/web/.env.local` da demo kirish yoqiq qoladi; shu kompyuterda qurilgan sayt tugmalarni
+- `demo:seed` dan keyin `frontend/.env.local` da demo kirish yoqiq qoladi; shu kompyuterda qurilgan sayt tugmalarni
   ko‘rsatadi (faqat lokal Supabase bilan). `demo:clean` ularni olib tashlaydi.
 
 ## Hali qilinmagan / tekshirilmagan

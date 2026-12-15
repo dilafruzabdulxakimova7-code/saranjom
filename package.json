@@ -8,7 +8,8 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "backend",
+    "frontend"
   ],
   "scripts": {
     "build": "npm run build -w @saranjom/shared && npm run build -w @saranjom/api && npm run build -w @saranjom/web",

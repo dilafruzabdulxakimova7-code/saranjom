@@ -21,7 +21,7 @@ Tekshiruvlar o‘tdi ([TEST_REPORT.md](docs/TEST_REPORT.md)). Qolgani:
 | # | Bosqich | Holat | Dalil |
 |---|---|---|---|
 | 0 | Tadqiqot, arxitektura | bajarildi | docs/RESEARCH.md, docs/ARCHITECTURE.md |
-| 1 | Asos, dizayn tizimi | bajarildi | apps/web |
+| 1 | Asos, dizayn tizimi | bajarildi | frontend |
 | 2 | Baza, auth | bajarildi | supabase/migrations, auth/rls testlari |
 | 3–8 | Ommaviy sayt, mijoz, tozalovchi, admin, buyurtma, chat | bajarildi (lokal) | integratsiya va E2E testlar |
 | 9 | To‘lov | qisman: naqd + sinov | haqiqiy provayder — tadbirkor hisobi kerak |

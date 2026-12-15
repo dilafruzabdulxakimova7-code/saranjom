@@ -48,8 +48,8 @@ To‘liq yo‘riqnoma: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md), h
 ## Papkalar
 
 ```
-apps/web         Next.js sayt (static export, PWA)
-apps/api         NestJS API
+frontend/        Next.js sayt (static export, PWA)
+backend/         NestJS API
 packages/shared  Narx, holat va validatsiya qoidalari
 supabase/        Migratsiyalar, email shablonlari, lokal sozlama
 e2e/             Playwright testlari

@@ -5,16 +5,16 @@ import { expect, type Page, test as base } from '@playwright/test';
 import pg from 'pg';
 
 const value = (file: string, name: string) => new RegExp(`^${name}=(.+)$`, 'm').exec(readFileSync(file, 'utf8'))![1]!.trim();
-const supabaseUrl = value('apps/api/.env', 'SUPABASE_URL');
-const databaseUrl = value('apps/api/.env', 'DATABASE_URL');
+const supabaseUrl = value('backend/.env', 'SUPABASE_URL');
+const databaseUrl = value('backend/.env', 'DATABASE_URL');
 if (!/127\.0\.0\.1|localhost/.test(supabaseUrl) || !/127\.0\.0\.1|localhost/.test(databaseUrl)) {
   throw new Error('End-to-end tests run only against a local Supabase');
 }
 
-const admin = createClient(supabaseUrl, value('apps/api/.env', 'SUPABASE_SECRET_KEY'), { auth: { persistSession: false } });
+const admin = createClient(supabaseUrl, value('backend/.env', 'SUPABASE_SECRET_KEY'), { auth: { persistSession: false } });
 export const db = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 /** What a browser is given: for tests that talk to Supabase the way the website does. */
-export const localSupabase = { url: supabaseUrl, publishableKey: value('apps/web/.env.local', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') };
+export const localSupabase = { url: supabaseUrl, publishableKey: value('frontend/.env.local', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') };
 
 export const PASSWORD = 'Test-pass-123';
 export const newEmail = () => `e2e-${randomUUID().slice(0, 12)}@example.test`;

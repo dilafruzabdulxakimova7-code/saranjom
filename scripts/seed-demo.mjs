@@ -22,12 +22,12 @@ import { root } from './lib/env.mjs';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const apiMain = fileURLToPath(new URL('apps/api/dist/main.js', root));
+const apiMain = fileURLToPath(new URL('backend/dist/main.js', root));
 
 const settings = localSettings();
 const webEnv = readWebEnv();
 const publishableKey = /^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=(.+)$/m.exec(webEnv ?? '')?.[1].trim();
-if (!publishableKey) throw new Error('apps/web/.env.local is missing. Run: npm run env:local');
+if (!publishableKey) throw new Error('frontend/.env.local is missing. Run: npm run env:local');
 
 if (process.argv.includes('--check')) {
   console.log(`Settings point at this computer only: ok`);
@@ -56,7 +56,7 @@ async function startApi() {
     });
   });
   const child = spawn(process.execPath, ['--env-file-if-exists=.env', apiMain], {
-    cwd: fileURLToPath(new URL('apps/api/', root)),
+    cwd: fileURLToPath(new URL('backend/', root)),
     env: {
       ...process.env,
       PORT: String(port),

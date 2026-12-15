@@ -5,7 +5,7 @@ import { readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const out = fileURLToPath(new URL('../apps/web/out/', import.meta.url));
+const out = fileURLToPath(new URL('../frontend/out/', import.meta.url));
 
 function filesUnder(dir) {
   return readdirSync(dir).flatMap((name) => {

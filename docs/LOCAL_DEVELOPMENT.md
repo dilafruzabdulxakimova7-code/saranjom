@@ -76,12 +76,12 @@ npm run dev:web
 
 | Fayl | Ichida | Namuna |
 |---|---|---|
-| `apps/api/.env` | `NODE_ENV, PORT, SUPABASE_URL, SUPABASE_SECRET_KEY, DATABASE_URL, WEB_ORIGIN, PAYMENTS_TEST_MODE, VAPID_*` | `apps/api/.env.example` |
-| `apps/web/.env.local` | `NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, NEXT_PUBLIC_PAYMENTS_TEST_MODE`, demo uchun `NEXT_PUBLIC_DEMO_*` | `apps/web/.env.example` |
+| `backend/.env` | `NODE_ENV, PORT, SUPABASE_URL, SUPABASE_SECRET_KEY, DATABASE_URL, WEB_ORIGIN, PAYMENTS_TEST_MODE, VAPID_*` | `backend/.env.example` |
+| `frontend/.env.local` | `NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, NEXT_PUBLIC_PAYMENTS_TEST_MODE`, demo uchun `NEXT_PUBLIC_DEMO_*` | `frontend/.env.example` |
 | `.env` (ildizda) | Faqat `docker-compose` yo‘li uchun; lokal demoga kerak emas | `.env.example` |
 
 - `npm run env:local` birinchi ikkitasini lokal Supabase’dan o‘zi yozadi (`--force` bilan qayta yozadi).
-- `demo:seed` `apps/web/.env.local` ga demo kirish sozlamalarini qo‘shadi, qolgan qatorlarga tegmaydi.
+- `demo:seed` `frontend/.env.local` ga demo kirish sozlamalarini qo‘shadi, qolgan qatorlarga tegmaydi.
 - `SUPABASE_SECRET_KEY` hech qachon `NEXT_PUBLIC_` bilan boshlanadigan o‘zgaruvchiga yozilmaydi.
 - `.env` fayllari Git’ga qo‘shilmaydi.
 
@@ -114,8 +114,8 @@ npm run dev:web
 |---|---|
 | `Supabase is not running on this computer` | Docker Desktop’ni oching → `npm run db:start` |
 | `The local database is not ready` | `npm run db:start`, keyin `npx supabase migration up` |
-| `apps/web/.env.local is missing` | `npm run env:local` |
-| `Demo data is refused: ...` | `apps/api/.env` yoki terminaldagi o‘zgaruvchi lokal bo‘lmagan manzilni ko‘rsatyapti |
+| `frontend/.env.local is missing` | `npm run env:local` |
+| `Demo data is refused: ...` | `backend/.env` yoki terminaldagi o‘zgaruvchi lokal bo‘lmagan manzilni ko‘rsatyapti |
 | Login sahifasida demo tugmalar yo‘q | `npm run demo:seed`, keyin `demo:start` ni qayta ishga tushiring (`--no-build` siz) |
 
 ## Tekshiruvlar

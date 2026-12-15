@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { root, setting } from '../lib/env.mjs';
 import { assertDemoTarget } from './guard.mjs';
 
-export const webEnvFile = new URL('apps/web/.env.local', root);
+export const webEnvFile = new URL('frontend/.env.local', root);
 
 const optional = (name) => {
   try {

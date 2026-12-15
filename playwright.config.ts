@@ -13,11 +13,11 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node --env-file=apps/api/.env apps/api/dist/main.js',
+      command: 'node --env-file=backend/.env backend/dist/main.js',
       url: 'http://localhost:4000/health',
       env: { NODE_ENV: 'test' },
       reuseExistingServer: false,
     },
-    { command: 'node scripts/serve-static.mjs apps/web/out 3000', url: 'http://localhost:3000/uz/', reuseExistingServer: false },
+    { command: 'node scripts/serve-static.mjs frontend/out 3000', url: 'http://localhost:3000/uz/', reuseExistingServer: false },
   ],
 });

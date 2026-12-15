@@ -36,7 +36,7 @@ if (!reachable) {
   fail(`Supabase is not running on this computer (nothing answers on port ${database.port}).\nOpen Docker Desktop yourself, then run: npm run db:start`);
 }
 const webEnv = readWebEnv();
-if (webEnv === null) fail('apps/web/.env.local is missing. Run: npm run env:local');
+if (webEnv === null) fail('frontend/.env.local is missing. Run: npm run env:local');
 
 const freeGb = freemem() / 1024 ** 3;
 if (freeGb < 2) console.warn(`Only ${freeGb.toFixed(1)} GB of memory is free; building the site may be slow or be stopped by Windows.`);
@@ -55,7 +55,7 @@ const run = (command) => {
 };
 run('npm run build:shared');
 run('npm run build -w @saranjom/api');
-if (!dev && !(skipBuild && existsSync(at('apps/web/out/index.html')))) run('npm run build -w @saranjom/web');
+if (!dev && !(skipBuild && existsSync(at('frontend/out/index.html')))) run('npm run build -w @saranjom/web');
 
 const children = [];
 let stopping = false;
@@ -77,16 +77,16 @@ function start(name, args, cwd, env) {
   children.push(child);
 }
 
-start('API', ['--env-file-if-exists=.env', 'dist/main.js'], at('apps/api'), {
+start('API', ['--env-file-if-exists=.env', 'dist/main.js'], at('backend'), {
   ...process.env,
   PORT: String(apiPort),
   WEB_ORIGIN: `${webUrl},http://127.0.0.1:${webPort}`,
 });
 if (dev) {
-  const next = createRequire(at('apps/web/package.json')).resolve('next/dist/bin/next');
-  start('website', [next, 'dev', '-p', String(webPort)], at('apps/web'), webVars);
+  const next = createRequire(at('frontend/package.json')).resolve('next/dist/bin/next');
+  start('website', [next, 'dev', '-p', String(webPort)], at('frontend'), webVars);
 } else {
-  start('website', [at('scripts/serve-static.mjs'), at('apps/web/out'), String(webPort)], at('.'), { ...process.env, API_ORIGIN: apiUrl });
+  start('website', [at('scripts/serve-static.mjs'), at('frontend/out'), String(webPort)], at('.'), { ...process.env, API_ORIGIN: apiUrl });
 }
 
 const up = async (url) => {

@@ -4,7 +4,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 
-const [folder = 'apps/web/out', port = '3000'] = process.argv.slice(2);
+const [folder = 'frontend/out', port = '3000'] = process.argv.slice(2);
 const root = resolve(folder);
 
 const blueprint = readFileSync(new URL('../render.yaml', import.meta.url), 'utf8');
