@@ -1,0 +1,23 @@
+// Settings every demo command needs, checked before anything is opened.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { root, setting } from '../lib/env.mjs';
+import { assertDemoTarget } from './guard.mjs';
+
+export const webEnvFile = new URL('apps/web/.env.local', root);
+
+const optional = (name) => {
+  try {
+    return setting(name);
+  } catch {
+    return undefined;
+  }
+};
+
+export function localSettings() {
+  const target = { supabaseUrl: setting('SUPABASE_URL'), databaseUrl: setting('DATABASE_URL'), nodeEnv: optional('NODE_ENV') };
+  assertDemoTarget(target); // before the secret key is even read
+  return { ...target, secretKey: setting('SUPABASE_SECRET_KEY') };
+}
+
+export const readWebEnv = () => (existsSync(webEnvFile) ? readFileSync(webEnvFile, 'utf8') : null);
+export const writeWebEnv = (text) => writeFileSync(webEnvFile, text);

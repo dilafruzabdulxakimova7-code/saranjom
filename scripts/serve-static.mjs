@@ -13,7 +13,8 @@ const headers = Object.fromEntries(
 );
 if (!headers['Content-Security-Policy']) throw new Error('No Content-Security-Policy found in render.yaml');
 // On a developer machine the API and Supabase are on localhost, and there is no HTTPS.
-const local = 'http://127.0.0.1:54321 ws://127.0.0.1:54321 http://localhost:4000';
+const api = process.env.API_ORIGIN ?? 'http://localhost:4000';
+const local = `http://127.0.0.1:54321 ws://127.0.0.1:54321 ${api}`;
 headers['Content-Security-Policy'] = headers['Content-Security-Policy'].replace(/(connect-src|img-src)([^;]*)/g, `$1$2 ${local}`);
 delete headers['Strict-Transport-Security'];
 

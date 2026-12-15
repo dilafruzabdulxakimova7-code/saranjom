@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate } from '@/components/link';
+import { Avatar } from '@/components/ui/avatar';
 import { Sheet } from '@/components/ui/sheet';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useUnread } from '@/features/notifications/use-unread';
@@ -56,8 +57,7 @@ export function AppShell({ area, home, groups, children }: { area: string; home:
   const current = all.find(isActive);
   const tabs = all.filter((i) => i.tab).slice(0, 4);
   const logout = () => void signOut().then(() => navigate.push('/'));
-  const initials = (profile?.full_name ?? '').split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-
+  
   const menu = (onClick?: () => void) =>
     groups.map((group, i) => (
       <div key={group.title ?? i} className="space-y-1">
@@ -106,7 +106,7 @@ export function AppShell({ area, home, groups, children }: { area: string; home:
               <Bell className="size-5" aria-hidden />
               {unread > 0 && <span className="absolute right-1 top-1 min-w-4.5 rounded-full bg-gold-400 px-1 text-[10px] font-extrabold leading-4.5 text-emerald-950">{unread > 99 ? '99+' : unread}</span>}
             </Link>
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-900 text-sm font-extrabold text-white" title={profile?.full_name} aria-hidden>{initials || '?'}</span>
+            <span title={profile?.full_name}><Avatar name={profile?.full_name ?? ''} /></span>
           </div>
         </header>
 

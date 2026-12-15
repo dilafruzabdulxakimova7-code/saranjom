@@ -1,6 +1,7 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorAlert } from '@/components/ui/feedback';
 import { Query } from '@/components/ui/query';
@@ -23,7 +24,8 @@ export function AssignPanel({ bookingId, currentId }: { bookingId: string; curre
             <ul className="divide-y divide-line">
               {items.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div>
+                  <Avatar name={c.fullName} />
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold">{c.fullName} <span className="text-sm text-muted">★ {c.ratingAvg} ({c.ratingCount})</span></p>
                     <p className="flex flex-wrap gap-1.5">
                       <span className={`chip ${c.inSchedule ? 'bg-mint-100 text-emerald-800' : 'bg-gold-200 text-gold-700'}`}>{c.inSchedule ? t('inSchedule') : t('outSchedule')}</span>

@@ -51,7 +51,8 @@ export async function login(page: Page, email: string) {
   await page.goto('/uz/login/');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Parol').fill(PASSWORD);
-  await page.getByRole('main').getByRole('button', { name: 'Kirish' }).click();
+  // Exact: in a demo build the page also has "… sifatida kirish" buttons.
+  await page.getByRole('main').getByRole('button', { name: 'Kirish', exact: true }).click();
   await expect(page).toHaveURL(/\/uz\/account\/$/);
 }
 

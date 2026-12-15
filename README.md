@@ -31,8 +31,9 @@ npm run dev:web       # 2-terminal → http://localhost:3000
 
 Emaildagi kodlar: http://127.0.0.1:54324 . Admin tayinlash: `npm run make-admin -- siz@example.com`.
 
-Namuna ma’lumot (faqat lokal, API ishlab turganda): `node scripts/seed-demo.mjs`. Eski lokal bazaga yangi
-migratsiyalarni qo‘llash: `npx supabase migration up`.
+**Tayyor demo** (hisoblar va ma’lumotlar bilan): `npm run demo:seed`, keyin `npm run demo:start`.
+To‘liq yo‘riqnoma: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md), hisoblar:
+[docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md). Eski lokal bazaga yangi migratsiyalar: `npx supabase migration up`.
 
 ## Tekshiruvlar
 
@@ -62,4 +63,5 @@ docs/            Hujjatlar
 - [Arxitektura](docs/ARCHITECTURE.md) · [Rollar va ruxsatlar](docs/ROLE_PERMISSION_MATRIX.md) · [Tadqiqot va qarorlar](docs/RESEARCH.md)
 - 2.0: [audit](docs/REDESIGN_AUDIT.md) · [funksional kamchiliklar](docs/FUNCTIONAL_GAP_ANALYSIS.md) · [UI/UX](docs/UI_UX_ROADMAP.md) · [reja](docs/IMPLEMENTATION_PLAN.md)
 - [Test hisoboti](docs/TEST_REPORT.md) · [Xavfsizlik](docs/SECURITY.md) · [Ma’lum kamchiliklar](docs/KNOWN_ISSUES.md)
+- Demo: [lokal ishga tushirish](docs/LOCAL_DEVELOPMENT.md) · [hisoblar](docs/DEMO_ACCOUNTS.md) · [qo‘llanma](docs/DEMO_USER_GUIDE.md) · [ma’lumotlar](docs/DEMO_DATA_GUIDE.md) · [tekshiruv](docs/DEMO_TEST_REPORT.md)
 - [Loyiha holati](STATUS.md)

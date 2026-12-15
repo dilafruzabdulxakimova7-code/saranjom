@@ -1,233 +1,403 @@
-// Fills a LOCAL Supabase with clearly labelled demo accounts and orders, through the real API,
-// so every screen of the three roles has something to show.
-// Usage (API running on :4000, started with NODE_ENV=test to avoid the rate limit):
-//   node scripts/seed-demo.mjs
-import { readFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import path from 'node:path';
+// Fills a LOCAL Supabase with the demo world described in demo/data.mjs, through the real API, so
+// every screen of the three roles has something to show. Safe to run again: it adds what is missing
+// and does not move an order backwards after somebody has worked on it.
+//   npm run demo:seed     build the API, then fill or top up the local database
+//   npm run demo:check    check settings and the dataset; connects to nothing
+//   npm run demo:clean    remove what the demo accounts own
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { computeQuote } from '@saranjom/shared';
+import { createClient } from '@supabase/supabase-js';
+import pg from 'pg';
+import { documentImage, roomPhoto } from './demo/art.mjs';
+import { localSettings, readWebEnv, writeWebEnv } from './demo/context.mjs';
+import {
+  ACCOUNTS, ADDRESSES, ANNOUNCEMENT, APPLICATIONS, CLEANERS, CONTACT_MESSAGES, DOCUMENTS, FAVORITES, MAIN, ORDERS, PASSWORDS,
+  stableUuid, timeline,
+} from './demo/data.mjs';
+import { withSettings } from './demo/web-env.mjs';
+import { root } from './lib/env.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const require = createRequire(path.join(root, 'package.json'));
-const { createClient } = require('@supabase/supabase-js');
-const pg = require('pg');
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const apiMain = fileURLToPath(new URL('apps/api/dist/main.js', root));
 
-const env = (file, name) => new RegExp(`^${name}=(.+)$`, 'm').exec(readFileSync(path.join(root, file), 'utf8'))?.[1].trim();
-const url = env('apps/api/.env', 'SUPABASE_URL');
-const databaseUrl = env('apps/api/.env', 'DATABASE_URL');
-if (![url, databaseUrl].every((value) => /127\.0\.0\.1|localhost/.test(value ?? ''))) {
-  throw new Error('Demo data goes only into a local Supabase.');
+const settings = localSettings();
+const webEnv = readWebEnv();
+const publishableKey = /^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=(.+)$/m.exec(webEnv ?? '')?.[1].trim();
+if (!publishableKey) throw new Error('apps/web/.env.local is missing. Run: npm run env:local');
+
+if (process.argv.includes('--check')) {
+  console.log(`Settings point at this computer only: ok`);
+  console.log(`Dataset: ${ACCOUNTS.length} accounts, ${ORDERS.length} orders, ${ADDRESSES.length} addresses`);
+  console.log(`API build: ${existsSync(apiMain) ? 'present' : 'missing (npm run demo:seed builds it)'}`);
+  console.log('Nothing was connected to or changed.');
+  process.exit(0);
 }
-const API = process.env.API_URL ?? 'http://localhost:4000';
-export const DEMO_PASSWORD = 'Demo-pass-123';
 
-const admin = createClient(url, env('apps/api/.env', 'SUPABASE_SECRET_KEY'), { auth: { persistSession: false } });
-const db = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const db = new pg.Pool({ connectionString: settings.databaseUrl, max: 3 });
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+const one = async (sql, params) => (await q(sql, params))[0];
+const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
+const supabaseAdmin = createClient(settings.supabaseUrl, settings.secretKey, clientOptions);
+const created = { accounts: 0, orders: 0, messages: 0 };
 
-const PEOPLE = {
-  admin: ['demo.admin@saranjom.test', 'Aziz Rahimov (demo)', 'admin'],
-  customer: ['demo.mijoz@saranjom.test', 'Dilnoza Karimova (demo)', 'customer'],
-  customer2: ['demo.mijoz2@saranjom.test', 'Jasur Aliyev (demo)', 'customer'],
-  customer3: ['demo.mijoz3@saranjom.test', 'Nodira Yusupova (demo)', 'customer'],
-  cleaner: ['demo.tozalovchi@saranjom.test', 'Malika Tosheva (demo)', 'cleaner'],
-  cleaner2: ['demo.tozalovchi2@saranjom.test', 'Sardor Umarov (demo)', 'cleaner'],
-  applicant: ['demo.nomzod@saranjom.test', 'Kamola Ismoilova (demo)', 'customer'],
-};
-
-async function person(key) {
-  const [email, fullName, role] = PEOPLE[key];
-  const found = await db.query('select id from auth.users where email = $1', [email]);
-  let id = found.rows[0]?.id;
-  if (!id) {
-    const { data, error } = await admin.auth.admin.createUser({ email, password: DEMO_PASSWORD, email_confirm: true, user_metadata: { full_name: fullName } });
-    if (error) throw error;
-    id = data.user.id;
+/** Our own copy of the API on a free port: no running server is touched and no rate limit applies. */
+async function startApi() {
+  if (!existsSync(apiMain)) throw new Error('The API is not built. Run: npm run demo:seed');
+  const port = await new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+  const child = spawn(process.execPath, ['--env-file-if-exists=.env', apiMain], {
+    cwd: fileURLToPath(new URL('apps/api/', root)),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      NODE_ENV: 'test',
+      SUPABASE_URL: settings.supabaseUrl,
+      SUPABASE_SECRET_KEY: settings.secretKey,
+      DATABASE_URL: settings.databaseUrl,
+      PAYMENTS_TEST_MODE: 'true',
+      // Seeding sends no push messages anywhere.
+      VAPID_PUBLIC_KEY: '',
+      VAPID_PRIVATE_KEY: '',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => (log = (log + chunk).slice(-3000)));
+  const url = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; attempt < 120 && child.exitCode === null; attempt++) {
+    const ready = await fetch(`${url}/health/ready`).then((r) => r.ok, () => false);
+    if (ready) return { url, stop: () => child.kill() };
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  await db.query('update public.profiles set role = $2, full_name = $3, phone = coalesce(phone, $4) where id = $1', [id, role, fullName, `+99890${String(Math.abs(hash(email)) % 10_000_000).padStart(7, '0')}`]);
-  const client = createClient(url, env('apps/web/.env.local', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), { auth: { persistSession: false } });
-  const session = await client.auth.signInWithPassword({ email, password: DEMO_PASSWORD });
-  if (session.error) throw session.error;
-  return { id, email, role, token: session.data.session.access_token };
+  child.kill();
+  throw new Error(`The API did not become ready:\n${log}`);
 }
 
-const hash = (text) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
-
+let api;
 async function call(user, method, route, body) {
-  const headers = { authorization: `Bearer ${user.token}` };
+  const headers = user ? { authorization: `Bearer ${user.token}` } : {};
   if (body && !(body instanceof FormData)) headers['content-type'] = 'application/json';
-  const response = await fetch(`${API}${route}`, { method, headers, body: body instanceof FormData ? body : body && JSON.stringify(body) });
+  const response = await fetch(`${api.url}${route}`, { method, headers, body: body instanceof FormData ? body : body && JSON.stringify(body) });
   const text = await response.text();
   if (!response.ok) throw new Error(`${method} ${route} -> ${response.status} ${text}`);
   return text ? JSON.parse(text) : null;
 }
 
-const photo = (name) => {
+const upload = (user, route, bytes) => {
   const form = new FormData();
-  form.append('file', new Blob([readFileSync(path.join(root, `apps/web/public/images/${name}-960.webp`))], { type: 'image/webp' }), `${name}.webp`);
-  return form;
+  form.append('file', new Blob([bytes], { type: 'image/webp' }), 'demo.webp');
+  return call(user, 'POST', route, form);
 };
 
-/** Tashkent wall-clock time `days` from today, as the web app sends it. */
-const slot = (days, hour) => `${new Date(Date.now() + 5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)}T${String(hour).padStart(2, '0')}:00:00+05:00`;
+async function ensureAccount(account) {
+  let id = (await one('select id from auth.users where lower(email) = $1', [account.email]))?.id;
+  // A second run puts the published password back, so the documents stay true.
+  const attributes = { password: account.password, email_confirm: true, user_metadata: { full_name: account.name } };
+  if (id) {
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(id, attributes);
+    if (error) throw error;
+  } else {
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({ email: account.email, ...attributes });
+    if (error) throw error;
+    id = data.user.id;
+    created.accounts++;
+  }
+  await q('update public.profiles set full_name = $2, phone = coalesce(phone, $3), is_blocked = false where id = $1', [id, account.name, account.phone]);
+  // The admin role is given here, by a trusted script, never through sign-up.
+  if (account.email === MAIN.admin || account.email === MAIN.customer) await q('update public.profiles set role = $2 where id = $1', [id, account.role]);
 
-const services = (await db.query('select slug, base_price, price_per_room, price_per_bathroom from public.services where is_active')).rows;
-const extras = new Map((await db.query('select slug, price from public.service_extras where is_active')).rows.map((e) => [e.slug, Number(e.price)]));
-const areas = (await db.query("select id, slug, surcharge from public.areas where is_active and slug not like 't-%' and slug not like 'e2e-%' order by sort")).rows;
-const area = (slug) => areas.find((a) => a.slug === slug);
-
-async function address(user, label, areaSlug, street) {
-  const list = await call(user, 'GET', '/addresses');
-  const existing = list.find((a) => a.label === label);
-  if (existing) return { id: existing.id, surcharge: Number(area(areaSlug).surcharge) };
-  const created = await call(user, 'POST', '/addresses', { label, areaId: area(areaSlug).id, street, apartment: '12', notes: 'Demo manzil' });
-  return { id: created.id, surcharge: Number(area(areaSlug).surcharge) };
+  const session = await createClient(settings.supabaseUrl, publishableKey, clientOptions).auth.signInWithPassword({ email: account.email, password: account.password });
+  if (session.error) throw session.error;
+  return { ...account, id, token: session.data.session.access_token };
 }
 
-async function order(customer, addr, { serviceSlug = 'standard', rooms = 2, bathrooms = 1, extraSlugs = [], days = 3, hour = 10, paymentMethod = 'cash', note = 'Demo buyurtma' }) {
-  const s = services.find((x) => x.slug === serviceSlug);
-  const total =
-    Number(s.base_price) + rooms * Number(s.price_per_room) + bathrooms * Number(s.price_per_bathroom) +
-    extraSlugs.reduce((sum, e) => sum + extras.get(e), 0) + addr.surcharge;
-  return call(customer, 'POST', '/bookings', {
-    serviceSlug, rooms, bathrooms, extraSlugs, addressId: addr.id, scheduledAt: slot(days, hour), paymentMethod, note,
-    expectedTotal: total, idempotencyKey: randomUUID(),
+/** A cleaner goes the same way as a real one: applies, is approved, then fills in the profile. */
+async function ensureCleaner(cleaner, user, adminUser, areas, services) {
+  const areaIds = cleaner.areas.map((slug) => areas.get(slug).id);
+  const { role } = await one('select role from public.profiles where id = $1', [user.id]);
+  if (role !== 'cleaner') {
+    const pending = () => one(`select id from public.cleaner_applications where user_id = $1 and status = 'pending'`, [user.id]);
+    if (!(await pending())) {
+      await call(user, 'POST', '/cleaner-application', { fullName: user.name, phone: user.phone, experienceYears: cleaner.experienceYears, about: cleaner.bio, areaIds });
+    }
+    await call(adminUser, 'POST', `/admin/applications/${(await pending()).id}/review`, { decision: 'approve' });
+  }
+  if (await one('select 1 from public.cleaner_schedule where cleaner_id = $1 limit 1', [user.id])) return;
+  await call(user, 'PUT', '/cleaner/profile', {
+    bio: cleaner.bio, experienceYears: cleaner.experienceYears, isAvailable: true, areaIds,
+    serviceIds: cleaner.services.map((slug) => services.get(slug).id), showPublicly: cleaner.showPublicly,
   });
+  await call(user, 'PUT', '/cleaner/schedule', { days: cleaner.weekdays.map((weekday) => ({ weekday, startTime: cleaner.from, endTime: cleaner.to })) });
 }
 
-/** Moves an order into the past so history and charts have dates. Local demo data only. */
-const backdate = (id, daysAgo, hour) =>
-  db.query(
-    `update public.bookings set
-       scheduled_at = x.at, ends_at = x.at + make_interval(mins => duration_minutes), created_at = x.at - interval '2 day'
-     from (select (date_trunc('day', now() at time zone 'Asia/Tashkent') - make_interval(days => $2) + make_interval(hours => $3)) at time zone 'Asia/Tashkent' as at) x
-     where id = $1`,
-    [id, daysAgo, hour],
+const bookingByKey = (customerId, key) =>
+  one('select id, status, cleaner_id, scheduled_at, duration_minutes, confirmed_at from public.bookings where customer_id = $1 and idempotency_key = $2', [customerId, key]);
+
+const TARGET = { new: 'pending', offered: 'pending', accepted: 'accepted', ready: 'accepted', in_progress: 'in_progress', completed: 'completed', cancelled: 'cancelled' };
+
+async function ensureOrder(o, index, context) {
+  const { now, users, addresses, areas, services, extras, rules } = context;
+  const customer = users[o.customer];
+  const cleaner = o.cleaner ? users[o.cleaner] : null;
+  const adminUser = users.admin;
+  const address = ADDRESSES.find((a) => a.customer === o.customer && a.label === o.address);
+  const key = stableUuid(`order:${o.key}`);
+  const load = () => bookingByKey(customer.id, key);
+  let row = await load();
+  let advanced = false;
+
+  if (!row) {
+    // A temporary slot far ahead, a different one for each order; the real time is set below.
+    const date = new Date(now.getTime() + 5 * HOUR + (rules.maxDaysAhead - 1 - (index % 14)) * DAY).toISOString().slice(0, 10);
+    const hour = rules.workStartHour + 1 + 2 * Math.floor(index / 14);
+    const quote = computeQuote({
+      service: services.get(o.service), rooms: o.rooms, bathrooms: o.bathrooms,
+      extras: o.extras.map((slug) => extras.get(slug)), areaSurcharge: areas.get(address.area).surcharge,
+    });
+    await call(customer, 'POST', '/bookings', {
+      serviceSlug: o.service, rooms: o.rooms, bathrooms: o.bathrooms, extraSlugs: o.extras, addressId: addresses.get(`${o.customer}/${o.address}`),
+      scheduledAt: `${date}T${String(hour).padStart(2, '0')}:00:00+05:00`, paymentMethod: o.payment, note: o.note ?? null,
+      expectedTotal: quote.total, idempotencyKey: key,
+    });
+    row = await load();
+    advanced = true;
+    created.orders++;
+  }
+
+  if (o.paid && row.status !== 'cancelled' && !(await one(`select 1 from public.payments where booking_id = $1 and status in ('paid', 'refunded')`, [row.id]))) {
+    const { paymentId } = await call(customer, 'POST', `/payments/checkout/${row.id}`);
+    await call(customer, 'POST', `/payments/${paymentId}/simulate`, { outcome: 'paid' });
+  }
+
+  const goal = o.state === 'cancelled' ? (o.cancel.afterAccept ? 'accepted' : 'pending') : TARGET[o.state];
+  const move = async (actor, route, body) => {
+    await call(actor, 'POST', route, body);
+    row = await load();
+    advanced = true;
+  };
+
+  if (row.status === 'pending' && cleaner && !row.cleaner_id) await move(adminUser, `/admin/bookings/${row.id}/assign`, { cleanerId: cleaner.id });
+  if (row.status === 'pending' && cleaner && row.cleaner_id === cleaner.id && ['accepted', 'in_progress', 'completed'].includes(goal)) {
+    await move(cleaner, `/cleaner/jobs/${row.id}/accept`);
+  }
+
+  // Cancelled while the visit is still far away, so it is not recorded as a late cancellation.
+  if (o.state === 'cancelled' && ['pending', 'accepted'].includes(row.status)) {
+    await move(o.cancel.by === 'admin' ? adminUser : customer, `/bookings/${row.id}/cancel`, { reason: o.cancel.reason });
+  }
+
+  // Put the visit where the story needs it: on first creation, or when time has passed an
+  // upcoming order by since the last run.
+  const t = timeline(o, now, row.duration_minutes);
+  const fresh = row.scheduled_at - now > 10 * DAY;
+  const stale = ['new', 'offered', 'accepted', 'ready'].includes(o.state) && row.status === TARGET[o.state]
+    && now - row.scheduled_at > (o.state === 'ready' ? 12 * HOUR : 0);
+  if (fresh || stale) {
+    await q('update public.bookings set scheduled_at = $2, ends_at = $3, created_at = least(created_at, $4) where id = $1', [row.id, t.scheduledAt, t.endsAt, t.createdAt]);
+    if (fresh) advanced = true;
+    row = await load();
+  }
+
+  if (o.chat && ['accepted', 'in_progress'].includes(row.status)) {
+    for (const [i, [from, body]] of o.chat.entries()) {
+      const sender = from === 'customer' ? customer : cleaner;
+      const clientMessageId = stableUuid(`message:${o.key}:${i}`);
+      if (await one('select 1 from public.messages where sender_id = $1 and client_message_id = $2', [sender.id, clientMessageId])) continue;
+      await call(sender, 'POST', `/bookings/${row.id}/messages`, { body, clientMessageId });
+      created.messages++;
+    }
+  }
+
+  if (row.status === 'accepted' && ['in_progress', 'completed'].includes(goal)) {
+    await upload(cleaner, `/cleaner/jobs/${row.id}/photos/before`, await roomPhoto(o.key, 'before'));
+    await move(cleaner, `/cleaner/jobs/${row.id}/start`);
+    const { tasks } = await one('select jsonb_array_length(checklist) as tasks from public.bookings where id = $1', [row.id]);
+    for (let task = 0; task < (goal === 'completed' ? tasks : Math.floor(tasks / 2)); task++) {
+      await call(cleaner, 'PATCH', `/cleaner/jobs/${row.id}/checklist`, { index: task, done: true });
+    }
+    if (goal === 'completed') {
+      await upload(cleaner, `/cleaner/jobs/${row.id}/photos/after`, await roomPhoto(o.key, 'after'));
+      await move(cleaner, `/cleaner/jobs/${row.id}/complete`, { report: 'Barcha vazifalar bajarildi (demo hisobot).' });
+    }
+  }
+
+  if (row.status === 'completed') {
+    if (o.confirmed && !row.confirmed_at) await move(customer, `/bookings/${row.id}/confirm`);
+    if (o.review && !(await one('select 1 from public.reviews where booking_id = $1', [row.id]))) {
+      await move(customer, `/bookings/${row.id}/review`, { rating: o.review.rating, comment: o.review.comment, publishConsent: o.review.consent });
+      if (o.review.featured) {
+        const { id } = await one('select id from public.reviews where booking_id = $1', [row.id]);
+        await call(adminUser, 'PATCH', `/admin/reviews/${id}`, { isFeatured: true });
+      }
+    }
+    if (o.complaint && !(await one('select 1 from public.complaints where booking_id = $1 and author_id = $2', [row.id, customer.id]))) {
+      const { id } = await call(customer, 'POST', `/bookings/${row.id}/complaints`, { subject: o.complaint.subject, body: o.complaint.body });
+      if (o.complaint.answer) await call(adminUser, 'POST', `/admin/complaints/${id}/resolve`, o.complaint.answer);
+      advanced = true;
+    }
+  }
+
+  if (advanced) await dateHistory(row.id, t, now);
+}
+
+/** The API stamps everything "now". Spread the history over the past so lists and charts have dates. */
+async function dateHistory(id, t, now) {
+  const reviewed = t.reviewedAt ?? (t.completedAt && new Date(Math.min(t.completedAt.getTime() + HOUR, now.getTime())));
+  const times = [id, t.createdAt, t.acceptedAt, t.startedAt, t.completedAt, t.cancelledAt, reviewed];
+  const stamp = `$1::uuid as id, $2::timestamptz as created, $3::timestamptz as accepted, $4::timestamptz as started,
+    $5::timestamptz as completed, $6::timestamptz as cancelled, $7::timestamptz as reviewed`;
+  await q(
+    `update public.bookings b set
+       created_at = x.created,
+       accepted_at = case when b.accepted_at is null then null else coalesce(x.accepted, x.created) end,
+       started_at = case when b.started_at is null then null else coalesce(x.started, b.started_at) end,
+       completed_at = case when b.completed_at is null then null else coalesce(x.completed, b.completed_at) end,
+       cancelled_at = case when b.cancelled_at is null then null else coalesce(x.cancelled, b.cancelled_at) end,
+       confirmed_at = case when b.confirmed_at is null then null else coalesce(x.reviewed, b.confirmed_at) end
+     from (select ${stamp}) x where b.id = x.id`,
+    times,
   );
-
-const stamp = (id) =>
-  db.query(
-    `update public.bookings set accepted_at = case when accepted_at is null then null else created_at + interval '1 hour' end,
-       started_at = case when started_at is null then null else scheduled_at end,
-       completed_at = case when completed_at is null then null else ends_at end,
-       cancelled_at = case when cancelled_at is null then null else created_at + interval '3 hour' end
-     where id = $1`,
-    [id],
-  );
-const restamp = async (id) => {
-  await stamp(id);
-  await db.query(`update public.booking_events e set created_at = b.created_at + (row.n * interval '1 minute')
-    from public.bookings b, (select id, row_number() over (order by id) n from public.booking_events where booking_id = $1) row
-    where e.booking_id = b.id and b.id = $1 and row.id = e.id`, [id]);
-  await db.query('update public.payments p set created_at = b.scheduled_at from public.bookings b where p.booking_id = b.id and b.id = $1', [id]);
-  await db.query('update public.reviews r set created_at = b.ends_at from public.bookings b where r.booking_id = b.id and b.id = $1', [id]);
-};
-
-const already = await db.query("select count(*)::int as n from public.bookings b join auth.users u on u.id = b.customer_id where u.email like 'demo.%@saranjom.test'");
-const users = {};
-for (const key of Object.keys(PEOPLE)) users[key] = await person(key);
-
-for (const [key, about, years, areaSlugs] of [
-  ['cleaner', 'Besh yildan beri uy tozalash bilan shug‘ullanaman. (demo)', 5, ['yunusobod', 'mirzo-ulugbek', 'mirobod', 'chilonzor']],
-  ['cleaner2', 'Ta’mirdan keyingi tozalash bo‘yicha tajribam bor. (demo)', 3, ['yunusobod', 'chilonzor', 'sergeli']],
-]) {
-  const id = users[key].id;
-  await db.query('insert into public.cleaner_profiles (user_id, bio, experience_years) values ($1, $2, $3) on conflict (user_id) do nothing', [id, about, years]);
-  await db.query('insert into public.cleaner_areas (cleaner_id, area_id) select $1, unnest($2::uuid[]) on conflict do nothing', [id, areaSlugs.map((s) => area(s).id)]);
-  await db.query(
-    `insert into public.cleaner_schedule (cleaner_id, weekday, start_time, end_time)
-     select $1, d, '09:00', '18:00' from generate_series(1, 6) d on conflict do nothing`,
-    [id],
+  // One "when did this happen" rule for the order's events and the notices about them.
+  const when = (column) => `case
+      when ${column} in ('accepted', 'booking_accepted') then coalesce(x.accepted, x.created)
+      when ${column} in ('started', 'booking_started') then coalesce(x.started, x.created)
+      when ${column} in ('completed', 'booking_completed', 'complaint_new', 'complaint_updated') then coalesce(x.completed, x.created)
+      when ${column} in ('confirmed', 'booking_confirmed', 'review_new') then coalesce(x.reviewed, x.created)
+      when ${column} in ('cancelled', 'cancelled_late', 'booking_cancelled') then coalesce(x.cancelled, x.created)
+      when ${column} = 'message' then coalesce(x.accepted, x.created) + interval '20 minutes'
+      else x.created end`;
+  await q(`update public.booking_events e set created_at = ${when('e.type')} from (select ${stamp}) x where e.booking_id = x.id`, times);
+  await q(`update public.notifications n set created_at = ${when('n.type')} from (select ${stamp}) x where n.data->>'bookingId' = x.id::text`, times);
+  await q(`update public.payments p set created_at = case when p.provider = 'cash' then coalesce(x.completed, x.created) else x.created end
+           from (select ${stamp}) x where p.booking_id = x.id`, times);
+  await q(`update public.reviews r set created_at = coalesce(x.reviewed, r.created_at) from (select ${stamp}) x where r.booking_id = x.id`, times);
+  await q(`update public.complaints c set created_at = coalesce(x.completed, c.created_at) from (select ${stamp}) x where c.booking_id = x.id`, times);
+  await q(
+    `update public.messages m set created_at = least($2::timestamptz + y.n * interval '5 minutes', now())
+     from (select id, row_number() over (order by id) as n from public.messages where booking_id = $1) y where m.id = y.id and $2::timestamptz is not null`,
+    [id, t.acceptedAt],
   );
 }
 
-if (already.rows[0].n > 0) {
-  console.log('Demo orders already exist; accounts refreshed.');
+async function seed() {
+  // Fails here, with a clear reason, if Supabase is stopped or the migrations are not applied.
+  await q('select 1 from public.cleaner_documents limit 1').catch((error) => {
+    throw new Error(`The local database is not ready (${error.message}). Run: npm run db:start, then npx supabase migration up`);
+  });
+
+  const now = new Date();
+  const areas = new Map((await q('select slug, id, surcharge::int as surcharge from public.areas where is_active')).map((a) => [a.slug, a]));
+  const services = new Map(
+    (await q(`select slug, id, base_price::int as "basePrice", price_per_room::int as "pricePerRoom", price_per_bathroom::int as "pricePerBathroom",
+       base_minutes as "baseMinutes", minutes_per_room as "minutesPerRoom", minutes_per_bathroom as "minutesPerBathroom"
+       from public.services where is_active`)).map((s) => [s.slug, s]),
+  );
+  const extras = new Map((await q('select slug, price::int as price, minutes from public.service_extras where is_active')).map((e) => [e.slug, e]));
+  const rules = (await one(`select value from public.system_settings where key = 'booking'`)).value;
+  const missing = [
+    ...ORDERS.map((o) => o.service).filter((s) => !services.has(s)),
+    ...ORDERS.flatMap((o) => o.extras).filter((e) => !extras.has(e)),
+    ...[...ADDRESSES.map((a) => a.area), ...CLEANERS.flatMap((c) => c.areas)].filter((a) => !areas.has(a)),
+  ];
+  if (missing.length) throw new Error(`The demo data needs these catalog entries to be active: ${[...new Set(missing)].join(', ')}`);
+
+  api = await startApi();
+
+  const users = {};
+  for (const account of ACCOUNTS) users[account.key] = await ensureAccount(account);
+  console.log('Accounts ready.');
+
+  for (const cleaner of CLEANERS) await ensureCleaner(cleaner, users[cleaner.key], users.admin, areas, services);
+  for (const a of APPLICATIONS) {
+    const user = users[a.key];
+    const find = () => one('select id from public.cleaner_applications where user_id = $1', [user.id]);
+    if (await find()) continue;
+    await call(user, 'POST', '/cleaner-application', {
+      fullName: user.name, phone: user.phone, experienceYears: a.experienceYears, about: a.about, areaIds: a.areas.map((s) => areas.get(s).id),
+    });
+    if (a.reject) await call(users.admin, 'POST', `/admin/applications/${(await find()).id}/review`, { decision: 'reject', reason: a.reject });
+  }
+  for (const d of DOCUMENTS) {
+    const owner = users[d.owner];
+    const find = () => one('select id from public.cleaner_documents where user_id = $1 and kind = $2', [owner.id, d.kind]);
+    if (await find()) continue;
+    await upload(owner, `/documents/${d.kind}`, await documentImage(owner.name, d.title));
+    if (d.approve) await call(users.admin, 'POST', `/admin/documents/${(await find()).id}/review`, { decision: 'approve' });
+  }
+  console.log('Cleaners, applications and documents ready.');
+
+  const addresses = new Map();
+  for (const a of ADDRESSES) {
+    const user = users[a.customer];
+    const found = await one('select id from public.addresses where user_id = $1 and label = $2 and deleted_at is null', [user.id, a.label]);
+    const { id } = found ?? (await call(user, 'POST', '/addresses', { label: a.label, areaId: areas.get(a.area).id, street: a.street, apartment: a.apartment, notes: a.notes }));
+    addresses.set(`${a.customer}/${a.label}`, id);
+  }
+  for (const [key, slugs] of Object.entries(FAVORITES)) for (const slug of slugs) await call(users[key], 'PUT', `/favorites/${slug}`);
+
+  const context = { now, users, addresses, areas, services, extras, rules };
+  for (const [index, o] of ORDERS.entries()) {
+    await ensureOrder(o, index, context).catch((error) => {
+      throw new Error(`Order ${o.key}: ${error.message}`);
+    });
+  }
+  console.log('Orders, reviews, complaints and chats ready.');
+
+  if (!(await one(`select 1 from public.notifications where type = 'announcement' and data->>'title' = $1 and user_id = $2`, [ANNOUNCEMENT.title, users.mijoz.id]))) {
+    await call(users.admin, 'POST', '/admin/announcements', ANNOUNCEMENT);
+  }
+  for (const m of CONTACT_MESSAGES) {
+    const find = () => one('select id from public.contact_messages where contact = $1 and message = $2', [m.contact, m.message]);
+    if (await find()) continue;
+    await call(null, 'POST', '/contact', { name: m.name, contact: m.contact, message: m.message });
+    if (m.handled) await call(users.admin, 'POST', `/admin/contact-messages/${(await find()).id}/handled`);
+  }
+  // Old notices count as read, so the badges show only recent ones.
+  if (created.orders) {
+    await q(`update public.notifications set read_at = created_at + interval '1 hour'
+             where user_id = any($1::uuid[]) and read_at is null and created_at < now() - interval '2 days'`, [Object.values(users).map((u) => u.id)]);
+  }
+
+  writeWebEnv(
+    withSettings(webEnv, {
+      NEXT_PUBLIC_PAYMENTS_TEST_MODE: 'true',
+      NEXT_PUBLIC_DEMO_LOGIN: 'true',
+      NEXT_PUBLIC_DEMO_ADMIN_PASSWORD: PASSWORDS.admin,
+      NEXT_PUBLIC_DEMO_CUSTOMER_PASSWORD: PASSWORDS.customer,
+      NEXT_PUBLIC_DEMO_CLEANER_PASSWORD: PASSWORDS.cleaner,
+    }),
+  );
+
+  const ids = Object.values(users).map((u) => u.id);
+  const totals = await one(
+    `select (select count(*)::int from public.bookings where customer_id = any($1::uuid[])) as orders,
+       (select count(*)::int from public.reviews where customer_id = any($1::uuid[])) as reviews,
+       (select count(*)::int from public.notifications where user_id = any($1::uuid[])) as notifications,
+       (select count(*)::int from public.messages where sender_id = any($1::uuid[])) as messages,
+       (select count(*)::int from public.complaints where author_id = any($1::uuid[])) as complaints`,
+    [ids],
+  );
+  console.log(`Demo data: ${ids.length} accounts, ${totals.orders} orders, ${totals.reviews} reviews, ${totals.messages} messages, ${totals.complaints} complaints, ${totals.notifications} notifications.`);
+  console.log(`New this run: ${created.accounts} accounts, ${created.orders} orders, ${created.messages} messages.`);
+  console.log('Sign-in details: docs/DEMO_ACCOUNTS.md. Restart the website to show the demo sign-in buttons.');
+}
+
+try {
+  await seed();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  api?.stop();
   await db.end();
-  process.exit(0);
 }
-
-const home = {
-  customer: await address(users.customer, 'Uy', 'yunusobod', 'Amir Temur ko‘chasi, 107'),
-  customer2: await address(users.customer2, 'Uy', 'chilonzor', 'Bunyodkor shoh ko‘chasi, 14'),
-  customer3: await address(users.customer3, 'Ofis', 'mirzo-ulugbek', 'Mustaqillik shoh ko‘chasi, 59'),
-};
-await address(users.customer, 'Ota-onam', 'mirobod', 'Shahrisabz ko‘chasi, 3');
-
-const reviews = ['Juda toza qoldi, rahmat!', 'Vaqtida keldi, ishidan mamnunman.', 'Oshxona yaltirab ketdi.', 'Hammasi yaxshi, faqat derazaga biroz ko‘proq vaqt kerak edi.', 'Keyingi safar ham buyurtma beraman.', ''];
-const kinds = ['standard', 'standard', 'deep', 'standard', 'move-in-out', 'office', 'after-renovation', 'deep'];
-
-/** One finished job `daysAgo` days back. */
-async function finished(n, daysAgo, customerKey, cleanerKey) {
-  const customer = users[customerKey];
-  const cleaner = users[cleanerKey];
-  const paymentMethod = n % 9 === 4 ? 'test_card' : 'cash';
-  const booking = await order(customer, home[customerKey], {
-    serviceSlug: kinds[n % kinds.length], rooms: 1 + (n % 4), bathrooms: 1 + (n % 2),
-    extraSlugs: n % 3 === 0 ? ['windows'] : n % 5 === 0 ? ['oven', 'fridge'] : [], days: 3, hour: 10, paymentMethod,
-  });
-  if (paymentMethod === 'test_card') {
-    const checkout = await call(customer, 'POST', `/payments/checkout/${booking.id}`);
-    await call(customer, 'POST', `/payments/${checkout.paymentId ?? checkout.id}/simulate`, { outcome: 'paid' }).catch((e) => console.warn(e.message));
-  }
-  await call(users.admin, 'POST', `/admin/bookings/${booking.id}/assign`, { cleanerId: cleaner.id });
-  await call(cleaner, 'POST', `/cleaner/jobs/${booking.id}/accept`);
-  await backdate(booking.id, daysAgo, 9 + (n % 6));
-  await call(cleaner, 'POST', `/cleaner/jobs/${booking.id}/photos/before`, photo('process-before'));
-  await call(cleaner, 'POST', `/cleaner/jobs/${booking.id}/start`);
-  await call(cleaner, 'POST', `/cleaner/jobs/${booking.id}/photos/after`, photo('process-after'));
-  await call(cleaner, 'POST', `/cleaner/jobs/${booking.id}/complete`);
-  if (n % 4 !== 3) {
-    const comment = reviews[n % reviews.length];
-    await call(customer, 'POST', `/bookings/${booking.id}/review`, { rating: n % 7 === 3 ? 4 : 5, ...(comment ? { comment } : {}) });
-  }
-  await restamp(booking.id);
-  return booking;
-}
-
-const days = [58, 55, 51, 47, 44, 40, 37, 33, 30, 27, 24, 21, 19, 16, 14, 12, 10, 9, 7, 6, 5, 4, 3, 2, 1, 1];
-let last;
-for (const [n, daysAgo] of days.entries()) {
-  last = await finished(n, daysAgo, ['customer', 'customer2', 'customer3'][n % 3], n % 3 === 2 ? 'cleaner2' : 'cleaner');
-}
-const mine = await finished(3, 8, 'customer', 'cleaner');
-await call(users.customer, 'POST', `/bookings/${mine.id}/complaints`, { subject: 'Balkon unutilib qoldi', body: 'Balkon burchagida chang qolgan, ko‘rib bering. (demo)' });
-
-for (const [days_, customerKey] of [[20, 'customer2'], [6, 'customer']]) {
-  const booking = await order(users[customerKey], home[customerKey], { days: 5 });
-  await call(users[customerKey], 'POST', `/bookings/${booking.id}/cancel`, { reason: 'Rejam o‘zgardi (demo)' });
-  await backdate(booking.id, days_, 12);
-  await restamp(booking.id);
-}
-
-// Live orders in every state.
-const running = await order(users.customer, home.customer, { serviceSlug: 'deep', rooms: 3, bathrooms: 1, extraSlugs: ['windows'], days: 3, hour: 9 });
-await call(users.cleaner, 'POST', `/cleaner/jobs/${running.id}/accept`);
-await db.query(`update public.bookings set scheduled_at = now() - interval '40 minute', ends_at = now() + make_interval(mins => duration_minutes - 40) where id = $1`, [running.id]);
-await call(users.cleaner, 'POST', `/cleaner/jobs/${running.id}/photos/before`, photo('process-before'));
-await call(users.cleaner, 'POST', `/cleaner/jobs/${running.id}/start`);
-await call(users.customer, 'POST', `/bookings/${running.id}/messages`, { body: 'Assalomu alaykum, balkon eshigi ochiq. (demo)', clientMessageId: randomUUID() });
-await call(users.cleaner, 'POST', `/bookings/${running.id}/messages`, { body: 'Vaalaykum assalom, tushunarli, avval oshxonadan boshladim.', clientMessageId: randomUUID() });
-
-const accepted = await order(users.customer, home.customer, { days: 1, hour: 14, extraSlugs: ['fridge'] });
-await call(users.cleaner, 'POST', `/cleaner/jobs/${accepted.id}/accept`);
-await call(users.customer, 'POST', `/bookings/${accepted.id}/messages`, { body: 'Ertaga kirish eshigida kod 25 (demo).', clientMessageId: randomUUID() });
-
-await order(users.customer, home.customer, { serviceSlug: 'standard', days: 6, hour: 11 });
-await order(users.customer2, home.customer2, { serviceSlug: 'move-in-out', rooms: 3, days: 2, hour: 10 });
-const offered = await order(users.customer3, home.customer3, { serviceSlug: 'office', rooms: 4, days: 4, hour: 9 });
-await call(users.admin, 'POST', `/admin/bookings/${offered.id}/assign`, { cleanerId: users.cleaner.id });
-
-await call(users.applicant, 'POST', '/cleaner-application', {
-  fullName: 'Kamola Ismoilova (demo)', phone: '+998901112233', experienceYears: 2,
-  about: 'Mehmonxonada ikki yil ishlaganman, tartibni yaxshi ko‘raman. (demo)', areaIds: [area('chilonzor').id],
-});
-await fetch(`${API}/contact`, {
-  method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ name: 'Bobur (demo)', contact: '+998 90 123 45 67', message: 'Haftalik tozalash uchun chegirma bormi?' }),
-});
-
-console.log(`Demo data ready. Password for all demo accounts: ${DEMO_PASSWORD}`);
-for (const [email, , role] of Object.values(PEOPLE)) console.log(`  ${role.padEnd(8)} ${email}`);
-console.log(`Latest finished job: ${last.id}`);
-await db.end();

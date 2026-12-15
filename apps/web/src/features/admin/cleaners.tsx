@@ -4,6 +4,7 @@ import type { AdminCleaner } from '@saranjom/shared';
 import { FileText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/feedback';
@@ -45,7 +46,8 @@ export function Cleaners() {
               {items.map((c) => (
                 <li key={c.id} className="card flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <Avatar name={c.fullName} />
+                    <div className="min-w-0 flex-1">
                       <h2 className="text-lg">{c.fullName}</h2>
                       <p className="break-all text-sm text-muted">{c.email}{c.phone && ` · ${c.phone}`}</p>
                     </div>

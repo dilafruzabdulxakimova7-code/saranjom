@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Locale, Role } from '@saranjom/shared';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { leavesAccount } from './switched-account';
 
 export interface Me {
   id: string;
@@ -32,10 +33,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    let previous: string | null = null;
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
       // Nothing from one account may stay on screen for the next one.
-      if (event === 'SIGNED_OUT') queryClient.clear();
+      if (leavesAccount(event, previous, next?.user.id ?? null)) queryClient.clear();
+      previous = next?.user.id ?? null;
     });
     return () => data.subscription.unsubscribe();
   }, [queryClient]);

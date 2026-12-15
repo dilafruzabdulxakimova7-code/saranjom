@@ -1,12 +1,14 @@
 // Screenshots every page for every role at several widths and measures UI problems.
 /* global document, window, getComputedStyle -- the callbacks below run inside the browser page */
-// Needs: local Supabase with demo data (scripts/seed-demo.mjs), API on :4000, built site on :3000.
+// Needs: local Supabase with demo data (npm run demo:seed), API on :4000, built site on :3000.
 // Usage: node scripts/ui-audit.mjs <outDir> [--widths=390,768,1440] [--roles=guest,customer,cleaner,admin]
 //        [--lang=uz] [--routes=file.json] [--click]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { localSettings } from './demo/context.mjs';
+import { MAIN, PASSWORDS } from './demo/data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(root, 'package.json'));
@@ -23,21 +25,20 @@ const roles = flag('roles', 'guest,customer,cleaner,admin').split(',');
 const click = args.includes('--click');
 const routes = JSON.parse(readFileSync(path.resolve(root, flag('routes', 'scripts/ui-routes.json')), 'utf8'));
 
-const databaseUrl = /^DATABASE_URL=(.+)$/m.exec(readFileSync(path.join(root, 'apps/api/.env'), 'utf8'))[1].trim();
-if (!/127\.0\.0\.1|localhost/.test(databaseUrl)) throw new Error('The UI audit runs only against a local database.');
+const { databaseUrl } = localSettings();
 const db = new pg.Pool({ connectionString: databaseUrl, max: 1 });
 const first = async (sql, params = []) => (await db.query(sql, params)).rows[0]?.id ?? '';
 const byEmail = (column, email) =>
   first(`select b.id from public.bookings b join auth.users u on u.id = b.${column} where u.email = $1
          order by (b.status = 'in_progress') desc, b.created_at desc limit 1`, [email]);
 const ids = {
-  customerBooking: await byEmail('customer_id', 'demo.mijoz@saranjom.test'),
-  cleanerBooking: await byEmail('cleaner_id', 'demo.tozalovchi@saranjom.test'),
-  anyBooking: await byEmail('customer_id', 'demo.mijoz@saranjom.test'),
+  customerBooking: await byEmail('customer_id', MAIN.customer),
+  cleanerBooking: await byEmail('cleaner_id', MAIN.cleaner),
+  anyBooking: await byEmail('customer_id', MAIN.customer),
 };
 await db.end();
 
-const ACCOUNTS = { customer: 'demo.mijoz@saranjom.test', cleaner: 'demo.tozalovchi@saranjom.test', admin: 'demo.admin@saranjom.test' };
+const ACCOUNTS = MAIN;
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
@@ -49,7 +50,7 @@ async function session(role) {
   const page = await context.newPage();
   await page.goto(`/${lang}/login/`);
   await page.locator('input[type=email]').fill(ACCOUNTS[role]);
-  await page.locator('input[type=password]').fill('Demo-pass-123');
+  await page.locator('input[type=password]').fill(PASSWORDS[role]);
   await page.locator('main button[type=submit]').click();
   await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 20_000 });
   await page.waitForTimeout(800);

@@ -5,8 +5,8 @@ o‘tkazib yuborilgan). GitHub’ga push va deploy — faqat ruxsat bilan.
 
 ## Demo muhit (lokal)
 
-`npm run db:start` → `npm run env:local` → API (`NODE_ENV=test`) → `node scripts/seed-demo.mjs`.
-Hisoblar `demo.*@saranjom.test`, parol `Demo-pass-123`. Audit: `node scripts/ui-audit.mjs <papka>`.
+`npm run db:start` → `npm run env:local` → `npm run demo:seed` → `npm run demo:start`.
+Hisoblar: [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md). Audit: `node scripts/ui-audit.mjs <papka>`.
 
 ## Ma’lumotlar bazasi qo‘shimchalari (yangi migratsiya, eski ma’lumot saqlanadi)
 

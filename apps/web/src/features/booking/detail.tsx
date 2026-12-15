@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useState } from 'react';
 import { Link } from '@/components/link';
+import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Loading } from '@/components/ui/feedback';
 import { PageHeader } from '@/components/ui/page';
@@ -47,7 +48,7 @@ function Info({ booking }: { booking: BookingDetail }) {
   if (booking.address?.notes) rows.push([account('notes'), booking.address.notes]);
   if (booking.extras.length) rows.push([t('extras'), booking.extras.map((e) => name(e)).join(', ')]);
   if (booking.note) rows.push([t('note'), booking.note]);
-  if (booking.cleaner) rows.push([t('cleaner'), <>{person(booking.cleaner)} · ★ {booking.cleaner.ratingAvg} ({booking.cleaner.ratingCount})</>]);
+  if (booking.cleaner) rows.push([t('cleaner'), <span className="flex items-center gap-2"><Avatar name={booking.cleaner.fullName} className="size-9 text-xs" /><span className="min-w-0">{person(booking.cleaner)} · ★ {booking.cleaner.ratingAvg} ({booking.cleaner.ratingCount})</span></span>]);
   if (!isCustomer && booking.customer) rows.push([t('customer'), person(booking.customer)]);
   rows.push([t('price'), <strong key="p">{money(booking.priceTotal)}</strong>]);
   if (booking.cleanerEarning != null && !isCustomer) rows.push([t('earning'), money(booking.cleanerEarning)]);
