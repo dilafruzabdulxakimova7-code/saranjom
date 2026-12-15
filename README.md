@@ -59,7 +59,7 @@ docs/            Hujjatlar
 
 ## Hujjatlar
 
-- [Internetga chiqarish (GitHub, Supabase, Render)](docs/DEPLOYMENT.md) · [Email kodlari (Google Apps Script)](docs/EMAIL_APPS_SCRIPT.md)
+- [Internetga chiqarish (GitHub, Supabase, Render)](docs/DEPLOYMENT.md) · [Email kodlari (Google Apps Script)](docs/EMAIL_APPS_SCRIPT.md) · [Internetdagi demo](docs/DEMO_HOSTED.md)
 - [Arxitektura](docs/ARCHITECTURE.md) · [Rollar va ruxsatlar](docs/ROLE_PERMISSION_MATRIX.md) · [Tadqiqot va qarorlar](docs/RESEARCH.md)
 - 2.0: [audit](docs/REDESIGN_AUDIT.md) · [funksional kamchiliklar](docs/FUNCTIONAL_GAP_ANALYSIS.md) · [UI/UX](docs/UI_UX_ROADMAP.md) · [reja](docs/IMPLEMENTATION_PLAN.md)
 - [Test hisoboti](docs/TEST_REPORT.md) · [Xavfsizlik](docs/SECURITY.md) · [Ma’lum kamchiliklar](docs/KNOWN_ISSUES.md)

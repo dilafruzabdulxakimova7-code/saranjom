@@ -6,11 +6,12 @@ import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { localSettings, readWebEnv, writeWebEnv } from './context.mjs';
 import { ACCOUNTS, CONTACT_MESSAGES } from './data.mjs';
+import { HOSTED } from './mode.mjs';
 import { withoutSettings } from './web-env.mjs';
 
 const settings = localSettings();
 const confirmed = process.argv.includes('--yes');
-const db = new pg.Client({ connectionString: settings.databaseUrl });
+const db = new pg.Client({ connectionString: settings.databaseUrl, ssl: HOSTED ? { rejectUnauthorized: false } : false });
 const supabase = createClient(settings.supabaseUrl, settings.secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const column = async (sql, params) => (await q(sql, params)).map((row) => Object.values(row)[0]);

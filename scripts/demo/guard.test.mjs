@@ -43,3 +43,30 @@ describe('demo data goes only into a local development database', () => {
     );
   });
 });
+
+describe('hosted demo (DEMO_HOSTED=yes)', () => {
+  const hosted = {
+    supabaseUrl: 'https://abcd1234.supabase.co',
+    databaseUrl: 'postgresql://postgres.abcd1234:x@aws-0-eu-central-1.pooler.supabase.com:5432/postgres',
+    nodeEnv: undefined,
+    hosted: true,
+  };
+  const refused = (change) => expect(() => assertDemoTarget({ ...hosted, ...change })).toThrow(/hosted demo|production/i);
+
+  it('accepts one hosted Supabase project', () => {
+    expect(() => assertDemoTarget(hosted)).not.toThrow();
+  });
+  it('refuses a database of another project, a non-Supabase host or an unreadable address', () => {
+    refused({ databaseUrl: 'postgresql://postgres.other999:x@aws-0-eu-central-1.pooler.supabase.com:5432/postgres' });
+    refused({ supabaseUrl: 'https://abcd1234.example.com' });
+    refused({ supabaseUrl: 'http://abcd1234.supabase.co' });
+    refused({ databaseUrl: 'not an address' });
+    refused({ databaseUrl: `${hosted.databaseUrl}?host=evil.example.com` });
+  });
+  it('refuses production', () => {
+    refused({ nodeEnv: 'production' });
+  });
+  it('is off unless asked for: a hosted address alone is still refused', () => {
+    expect(() => assertDemoTarget({ ...hosted, hosted: false })).toThrow(/demo/i);
+  });
+});

@@ -1,6 +1,7 @@
 # Demo hisoblar
 
-> **Faqat lokal ishlab chiqish / namoyish uchun.** Parollar ochiq yozilgani sababli bu hisoblar internetdagi
+> **Faqat lokal ishlab chiqish / namoyish uchun.** Internetdagi demo uchun: [DEMO_HOSTED.md](DEMO_HOSTED.md) (maxfiy parollar).
+> Parollar ochiq yozilgani sababli bu hisoblar internetdagi
 > bazaga hech qachon yaratilmaydi: `demo:seed` faqat shu kompyuterdagi (127.0.0.1 / localhost) Supabase bilan
 > ishlaydi, boshqa manzil yoki `NODE_ENV=production` bo‘lsa to‘xtaydi.
 

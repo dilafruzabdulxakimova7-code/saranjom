@@ -2,9 +2,10 @@
 // Everything is invented. Names carry "(demo)", mail goes to example.com and +99800 is not a real
 // operator code, so none of it can reach or be mistaken for a real person.
 import { createHash } from 'node:crypto';
+import { demoPasswords } from './mode.mjs';
 
-/** One password per role, for a local development database only (see guard.mjs). */
-export const PASSWORDS = { admin: 'Demo-Admin-2026', customer: 'Demo-Mijoz-2026', cleaner: 'Demo-Toza-2026' };
+/** One password per role: the published ones for a local database, private ones for the hosted demo (mode.mjs). */
+export const PASSWORDS = demoPasswords();
 
 export const MAIN = { admin: 'admin.demo@example.com', customer: 'mijoz.demo@example.com', cleaner: 'tozalovchi.demo@example.com' };
 

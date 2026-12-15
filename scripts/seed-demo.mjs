@@ -17,6 +17,7 @@ import {
   ACCOUNTS, ADDRESSES, ANNOUNCEMENT, APPLICATIONS, CLEANERS, CONTACT_MESSAGES, DOCUMENTS, FAVORITES, MAIN, ORDERS, PASSWORDS,
   stableUuid, timeline,
 } from './demo/data.mjs';
+import { HOSTED } from './demo/mode.mjs';
 import { withSettings } from './demo/web-env.mjs';
 import { root } from './lib/env.mjs';
 
@@ -26,8 +27,10 @@ const apiMain = fileURLToPath(new URL('backend/dist/main.js', root));
 
 const settings = localSettings();
 const webEnv = readWebEnv();
-const publishableKey = /^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=(.+)$/m.exec(webEnv ?? '')?.[1].trim();
-if (!publishableKey) throw new Error('frontend/.env.local is missing. Run: npm run env:local');
+const publishableKey = HOSTED
+  ? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim()
+  : /^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=(.+)$/m.exec(webEnv ?? '')?.[1].trim();
+if (!publishableKey) throw new Error(HOSTED ? 'Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (the sb_publishable_ key of the hosted project).' : 'frontend/.env.local is missing. Run: npm run env:local');
 
 if (process.argv.includes('--check')) {
   console.log(`Settings point at this computer only: ok`);
@@ -37,7 +40,7 @@ if (process.argv.includes('--check')) {
   process.exit(0);
 }
 
-const db = new pg.Pool({ connectionString: settings.databaseUrl, max: 3 });
+const db = new pg.Pool({ connectionString: settings.databaseUrl, max: 3, ssl: HOSTED ? { rejectUnauthorized: false } : false });
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const one = async (sql, params) => (await q(sql, params))[0];
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -368,7 +371,7 @@ async function seed() {
              where user_id = any($1::uuid[]) and read_at is null and created_at < now() - interval '2 days'`, [Object.values(users).map((u) => u.id)]);
   }
 
-  writeWebEnv(
+  if (!HOSTED) writeWebEnv(
     withSettings(webEnv, {
       NEXT_PUBLIC_PAYMENTS_TEST_MODE: 'true',
       NEXT_PUBLIC_DEMO_LOGIN: 'true',
@@ -389,7 +392,7 @@ async function seed() {
   );
   console.log(`Demo data: ${ids.length} accounts, ${totals.orders} orders, ${totals.reviews} reviews, ${totals.messages} messages, ${totals.complaints} complaints, ${totals.notifications} notifications.`);
   console.log(`New this run: ${created.accounts} accounts, ${created.orders} orders, ${created.messages} messages.`);
-  console.log('Sign-in details: docs/DEMO_ACCOUNTS.md. Restart the website to show the demo sign-in buttons.');
+  console.log(HOSTED ? 'Hosted demo ready. Sign in on the website with the passwords you chose (docs/DEMO_HOSTED.md).' : 'Sign-in details: docs/DEMO_ACCOUNTS.md. Restart the website to show the demo sign-in buttons.');
 }
 
 try {

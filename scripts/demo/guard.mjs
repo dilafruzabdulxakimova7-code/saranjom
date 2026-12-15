@@ -17,8 +17,26 @@ function requireLocal(name, value, protocols) {
   }
 }
 
-export function assertDemoTarget({ supabaseUrl, databaseUrl, nodeEnv }) {
+function requireHostedProject(supabaseUrl, databaseUrl) {
+  let api = null;
+  let db = null;
+  try {
+    api = new URL(supabaseUrl);
+    db = new URL(databaseUrl);
+  } catch {
+    // Handled below.
+  }
+  const ok = api && db && api.protocol === 'https:' && /\.supabase\.co$/.test(api.hostname)
+    && ['postgres:', 'postgresql:'].includes(db.protocol) && !db.searchParams.has('host') && !db.searchParams.has('hostaddr')
+    // The database address must name the same project as the API address.
+    && db.username.endsWith(`.${api.hostname.split('.')[0]}`);
+  if (!ok) throw new Error('Hosted demo is refused: SUPABASE_URL must be https://<project>.supabase.co and DATABASE_URL must belong to the same project.');
+}
+
+/** `hosted` is true only with DEMO_HOSTED=yes; the hosted accounts then use private passwords (see mode.mjs). */
+export function assertDemoTarget({ supabaseUrl, databaseUrl, nodeEnv, hosted = false }) {
   if (nodeEnv === 'production') throw new Error('Demo data is refused while NODE_ENV=production.');
+  if (hosted) return requireHostedProject(supabaseUrl, databaseUrl);
   requireLocal('SUPABASE_URL', supabaseUrl, ['http:', 'https:']);
   requireLocal('DATABASE_URL', databaseUrl, ['postgres:', 'postgresql:']);
 }
