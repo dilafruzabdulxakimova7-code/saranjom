@@ -7,12 +7,12 @@ var TITLES = {
   magiclink: ['kirish kodi', 'Saytga kirish'],
 };
 
-/** Run once by hand: creates the shared secret and prints it in the log. */
+/** Run once by hand: creates the 32-character shared secret and prints it in the log. */
 function setup() {
   var props = PropertiesService.getScriptProperties();
   var secret = props.getProperty('SECRET');
-  if (!secret) {
-    secret = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  if (!secret || secret.length !== 32) {
+    secret = Utilities.getUuid().replace(/-/g, '');
     props.setProperty('SECRET', secret);
   }
   console.log('SECRET: ' + secret);
