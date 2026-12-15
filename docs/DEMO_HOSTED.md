@@ -5,6 +5,21 @@ faqat o'z kompyuteringizda yozasiz. Shu sababli begona odam demo admin bo'lib ki
 
 Shart: internetdagi Supabase loyihasiga jadvallar tushgan bo'lsin (`npx supabase db push --remote`).
 
+## Avtomatik yo'l: GitHub Actions (tavsiya etiladi)
+
+Kompyuteringizda hech narsa yozmasdan, GitHub'ning o'zida bir tugma bilan ishlaydi.
+
+1. GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**. Quyidagi 7 ta nomni
+   aynan shunday yozib, qiymatini kiriting:
+   `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` (session pooler),
+   `DEMO_ADMIN_PASSWORD`, `DEMO_CUSTOMER_PASSWORD`, `DEMO_CLEANER_PASSWORD` (parol qoidalari pastda).
+2. **Actions -> Demo (internetdagi baza) -> Run workflow -> seed** ni bosing. Taxminan 3-6 daqiqada demo tayyor.
+3. Demoni o'chirish uchun xuddi shu joyda **clean** ni tanlang.
+
+Qiymatlar loglarda yashiriladi. Workflow faqat qo'lda ishga tushadi, push'da o'zi yurmaydi.
+
+## Qo'lda yo'l (kompyuterdan)
+
 ## Yaratish
 
 `D:\Projects\saramjon` papkasida PowerShell'da (qiymatlarni o'zingiznikiga almashtiring):

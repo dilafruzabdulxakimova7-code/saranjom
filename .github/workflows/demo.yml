@@ -1,0 +1,46 @@
+name: Demo (internetdagi baza)
+
+# Faqat qo'lda ishga tushadi: GitHub -> Actions -> "Demo (internetdagi baza)" -> Run workflow.
+# Kalitlar va demo parollar GitHub Secrets'da turadi, kodda emas. Batafsil: docs/DEMO_HOSTED.md
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "seed = demo hisoblarni yaratish, clean = demoni o'chirish"
+        type: choice
+        options: [seed, clean]
+        default: seed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEMO_HOSTED: 'yes'
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+      DEMO_CUSTOMER_PASSWORD: ${{ secrets.DEMO_CUSTOMER_PASSWORD }}
+      DEMO_CLEANER_PASSWORD: ${{ secrets.DEMO_CLEANER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Demo hisoblarni yaratish
+        if: inputs.action == 'seed'
+        run: npm run demo:seed
+      - name: Demoni o'chirish
+        if: inputs.action == 'clean'
+        run: npm run demo:clean -- --yes
