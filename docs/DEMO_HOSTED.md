@@ -12,7 +12,7 @@ Kompyuteringizda hech narsa yozmasdan, GitHub'ning o'zida bir tugma bilan ishlay
 1. GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**. Quyidagi 7 ta nomni
    aynan shunday yozib, qiymatini kiriting:
    `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` (session pooler),
-   `DEMO_ADMIN_PASSWORD`, `DEMO_CUSTOMER_PASSWORD`, `DEMO_CLEANER_PASSWORD` (parol qoidalari pastda).
+   `DEMO_PASSWORD` (barcha demo hisoblar uchun bitta umumiy parol; qoidalari pastda).
 2. **Actions -> Demo (internetdagi baza) -> Run workflow -> seed** ni bosing. Taxminan 3-6 daqiqada demo tayyor.
 3. Demoni o'chirish uchun xuddi shu joyda **clean** ni tanlang.
 
@@ -30,14 +30,12 @@ $env:SUPABASE_URL = 'https://LOYIHA.supabase.co'
 $env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_...'
 $env:SUPABASE_SECRET_KEY = Read-Host 'Secret key'
 $env:DATABASE_URL = Read-Host 'Session pooler satri'
-$env:DEMO_ADMIN_PASSWORD = 'o-zingiz-topgan-parol-1'
-$env:DEMO_CUSTOMER_PASSWORD = 'o-zingiz-topgan-parol-2'
-$env:DEMO_CLEANER_PASSWORD = 'o-zingiz-topgan-parol-3'
+$env:DEMO_PASSWORD = 'o-zingiz-topgan-parol-1'
 npm run demo:seed
 ```
 
-Parollar kamida 12 belgi, harf va raqam bo'lishi, bir-biridan farq qilishi va `docs/DEMO_ACCOUNTS.md` dagi
-ochiq parollar bo'lmasligi kerak. Tugagach terminal oynasini yoping: o'zgaruvchilar u bilan birga yo'qoladi.
+Parol kamida 12 belgi, harf va raqam bo'lishi va `docs/DEMO_ACCOUNTS.md` dagi
+ochiq parollardan biri bo'lmasligi kerak. Hamma hisob bitta parol bilan kiradi, faqat emaillari farq qiladi (xohlasangiz `DEMO_ADMIN_PASSWORD` kabi o'zgaruvchi bilan bitta rolga boshqa parol berish mumkin). Tugagach terminal oynasini yoping: o'zgaruvchilar u bilan birga yo'qoladi.
 
 Skript faqat shu loyihaning o'zida ishlaydi: `DATABASE_URL` va `SUPABASE_URL` bir loyihaniki bo'lmasa, to'xtaydi.
 Ma'lumot kompyuteringizdagi vaqtinchalik API orqali yoziladi, Render'ga tegilmaydi. Takroran ishga tushirsangiz,
@@ -54,7 +52,7 @@ parolni qo'lda kiritasiz.
 Haqiqiy mijozlar kelishidan oldin demoni o'chiring (aks holda ro'yxatlarda aralashib ketadi):
 
 ```powershell
-# yuqoridagi o'zgaruvchilarni (DEMO_HOSTED, SUPABASE_URL, SUPABASE_SECRET_KEY, DATABASE_URL va uchta parol) yozgach:
+# yuqoridagi o'zgaruvchilarni (DEMO_HOSTED, SUPABASE_URL, SUPABASE_SECRET_KEY, DATABASE_URL va DEMO_PASSWORD) yozgach:
 npm run demo:clean            # nima o'chishini ko'rsatadi
 npm run demo:clean -- --yes   # o'chiradi
 ```
