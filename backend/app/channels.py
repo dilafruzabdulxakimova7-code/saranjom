@@ -3,6 +3,7 @@ import json
 import logging
 import smtplib
 import ssl
+import urllib.error
 import urllib.request
 from email.message import EmailMessage
 
@@ -12,13 +13,22 @@ log = logging.getLogger("saranjom.channels")
 
 
 def _relay(to: str, subject: str, body: str) -> None:
-    payload = json.dumps({"token": settings.EMAIL_RELAY_TOKEN, "to": to, "subject": subject, "body": body}).encode()
+    """Gmail ko'prigi (Apps Script) orqali HTTPS bilan yuborish. Xatoning sababi Render loglariga yoziladi."""
+    payload = json.dumps({"token": settings.EMAIL_RELAY_TOKEN, "to": to, "subject": subject, "body": body, "name": "SARANJOM"}).encode()
     req = urllib.request.Request(settings.EMAIL_RELAY_URL, data=payload, method="POST",
-                                 headers={"Content-Type": "application/json", "User-Agent": "saranjom/1.0"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        data = r.read().decode("utf-8", "replace")
-    if '"ok":true' not in data.replace(" ", "") and '"ok": true' not in data:
-        raise RuntimeError("relay rad etdi")
+                                 headers={"Content-Type": "text/plain;charset=utf-8",
+                                          "User-Agent": "Mozilla/5.0 (compatible; Saranjom/1.0)", "Accept": "application/json,*/*"})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:      # Apps Script 302 bilan yo'naltiradi — urllib o'zi ergashadi
+            raw = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"HTTP {e.code} {e.reason} (deploy 'Who has access: Anyone' va URL /exec bilan tugashi kerak)") from None
+    try:
+        res = json.loads(raw)
+    except ValueError:
+        raise RuntimeError("ko'prik JSON qaytarmadi: " + raw[:80].replace("\n", " ")) from None
+    if not res.get("ok"):
+        raise RuntimeError("ko'prik rad etdi: " + str(res.get("error") or "noma'lum"))
 
 
 def _smtp(to: str, subject: str, body: str) -> None:
@@ -44,7 +54,7 @@ def send_email(to: str, subject: str, body: str) -> bool:
             _smtp(to, subject, body)
         return True
     except Exception as e:  # noqa: BLE001
-        log.warning("Email yuborilmadi: %s", type(e).__name__)
+        log.warning("Email yuborilmadi: %s: %s", type(e).__name__, str(e)[:200])
         return False
 
 
