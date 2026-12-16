@@ -1,0 +1,183 @@
+// Administrator: panel, buyurtmalar, foydalanuvchilar, arizalar, katalog, sozlamalar, sharhlar, shikoyatlar, to'lovlar, audit, xabarlar.
+import { act, forms, inputs, refresh } from './bus.js';
+import { closeModal, confirmBox, fmtDate, fmtMin, fmtStamp, formData, get, go, html, loadCatalog, loc, modal, money, post, put, stars, state, statusBadge, t, toast, PAY, PAYSTATE, raw } from './core.js';
+import { bookingRow, empty, extrasText, timeline } from './views-shared.js';
+
+const R = ['admin'];
+const bar = (v, max) => raw(`<span class="bar"><i style="width:${max ? Math.max(2, Math.round((v / max) * 100)) : 0}%"></i></span>`);
+
+async function dashboard() {
+  const d = await get('/api/admin/dashboard');
+  const tt = d.totals, max = Math.max(1, ...d.daily.map((x) => x.count));
+  const alert = (n, text, href) => (n ? html`<a class="alert-row" href="#${href}"><b>${n}</b> ${text}</a>` : '');
+  return { title: t('Panel'), html: html`<h1>${t('Boshqaruv paneli')}</h1>
+    <div class="alerts">${alert(tt.unstaffed_soon, t('ta buyurtma 6 soatda boshlanadi, lekin tozalovchi yo\'q'), '/admin/bookings?status=pending')}${alert(tt.applications, t('ta yangi tozalovchi arizasi'), '/admin/cleaners?status=pending')}${alert(tt.open_complaints, t('ta ochiq shikoyat'), '/admin/complaints')}${alert(tt.messages, t('ta yangi aloqa xabari'), '/admin/messages')}</div>
+    <div class="kpis"><div class="kpi"><b>${tt.today}</b><span>${t('Bugungi buyurtmalar')}</span></div><div class="kpi"><b>${tt.pending}</b><span>${t('Tozalovchi kutayotgan')}</span></div><div class="kpi"><b>${tt.accepted + tt.in_progress}</b><span>${t('Jarayonda')}</span></div><div class="kpi"><b>${tt.completed}</b><span>${t('Bajarilgan')}</span></div>
+      <div class="kpi"><b>${money(tt.revenue)}</b><span>${t('Aylanma')}</span></div><div class="kpi"><b>${money(tt.commission)}</b><span>${t('Komissiya')}</span></div><div class="kpi"><b>${tt.customers}</b><span>${t('Mijozlar')}</span></div><div class="kpi"><b>${tt.cleaners}</b><span>${t('Tozalovchilar')}</span></div></div>
+    <div class="card"><h3>${t('Oxirgi 14 kun (buyurtmalar)')}</h3><div class="chart">${d.daily.map((x) => html`<div class="col" title="${x.key}: ${x.count}"><span>${x.count}</span><i style="height:${Math.max(3, Math.round((x.count / max) * 100))}%"></i><small>${x.key.slice(8)}</small></div>`)}</div></div>
+    <div class="grid two-col"><div class="card"><h3>${t('Xizmatlar bo\'yicha')}</h3>${d.by_service.map((s) => html`<div class="row between"><span>${loc(s)}</span><b>${s.count}</b></div>${bar(s.count, d.by_service[0]?.count)}`)}</div>
+    <div class="card"><h3>${t('Tumanlar bo\'yicha')}</h3>${d.by_area.map((s) => html`<div class="row between"><span>${loc(s)}</span><b>${s.count}</b></div>${bar(s.count, d.by_area[0]?.count)}`)}</div></div>
+    <p class="muted">${t("O'rtacha baho")}: ${d.rating.avg ? d.rating.avg + ' ★' : '—'} (${d.rating.n})</p>` };
+}
+
+async function bookings({ query }) {
+  const status = query.get('status') || '', q = query.get('q') || '';
+  const r = await get(`/api/bookings?limit=100${status ? '&status=' + status : ''}${q ? '&q=' + encodeURIComponent(q) : ''}`);
+  const ST = ['', 'pending', 'accepted', 'in_progress', 'completed', 'cancelled'];
+  return { title: t('Buyurtmalar'), html: html`<h1>${t('Buyurtmalar')}</h1>
+    <div class="row gap wrap filters"><div class="tabs">${ST.map((s) => html`<a class="${s === status ? 'on' : ''}" href="#/admin/bookings${s ? '?status=' + s : ''}">${s ? statusBadge(s) : t('Hammasi')}</a>`)}</div>
+    <form data-form="adm-search" class="row gap"><input name="q" value="${q}" inputmode="numeric" placeholder="№"><button class="btn ghost sm">${t('Qidirish')}</button></form></div>
+    ${r.items.length ? r.items.map((b) => bookingRow(b, `/admin/bookings/${b.id}`)) : empty(t('Topilmadi'))}` };
+}
+forms['adm-search'] = (form) => go(`/admin/bookings?q=${encodeURIComponent(form.elements.q.value.trim())}`);
+
+async function bookingDetail({ params }) {
+  const { booking: b } = await get(`/api/bookings/${params.id}`);
+  const open = ['pending', 'accepted', 'in_progress'].includes(b.status);
+  return { title: `№${b.id}`, html: html`<div class="row gap"><a class="btn ghost sm" href="#/admin/bookings">← ${t('Orqaga')}</a></div>
+    <div class="row between wrap"><h1>№${b.id} · ${loc(b, 'service_name')}</h1>${statusBadge(b.status)}</div>
+    <div class="grid two-col"><div class="card"><table class="mini">
+      <tr><td>${t('Vaqt')}</td><td>${fmtDate(b.scheduled_at)} (${fmtMin(b.duration_min)})</td></tr><tr><td>${t('Hudud')}</td><td>${loc(b, 'area_name')}</td></tr>
+      <tr><td>${t('Manzil')}</td><td>${b.address.street}${b.address.apartment ? ', ' + b.address.apartment : ''}</td></tr>
+      <tr><td>${t('Mijoz')}</td><td>${b.customer?.full_name} ${b.customer?.phone || ''}</td></tr><tr><td>${t('Tozalovchi')}</td><td>${b.cleaner ? `${b.cleaner.full_name} ${b.cleaner.phone || ''}` : '—'}</td></tr>
+      <tr><td>${t('Xonalar / hammomlar')}</td><td>${b.rooms} / ${b.bathrooms}</td></tr>${b.extras.length ? html`<tr><td>${t("Qo'shimcha")}</td><td>${extrasText(b)}</td></tr>` : ''}
+      <tr><td>${t('Jami')}</td><td><b>${money(b.price_total)}</b></td></tr><tr><td>${t('Komissiya')} (${b.commission_bps / 100}%)</td><td>${money(b.commission)}</td></tr><tr><td>${t('Tozalovchi ulushi')}</td><td>${money(b.cleaner_payout)}</td></tr>
+      <tr><td>${t("To'lov")}</td><td>${t(PAY[b.payment_method])} · ${t(PAYSTATE[b.payment_status])}</td></tr>${b.note ? html`<tr><td>${t('Izoh')}</td><td>${b.note}</td></tr>` : ''}</table></div>
+    <div><div class="card"><h3>${t('Holat tarixi')}</h3>${timeline(b.events)}</div>
+      <div class="row gap wrap">${open ? html`<button class="btn" data-act="adm-assign" data-id="${b.id}">${b.cleaner ? t("Tozalovchini almashtirish") : t('Tozalovchi tayinlash')}</button>` : ''}
+      ${b.cleaner ? html`<a class="btn ghost" href="#/chat/${b.id}">💬 ${t('Chat')}</a>` : ''}</div></div></div>` };
+}
+act['adm-assign'] = async (el) => {
+  const r = await get('/api/admin/cleaners?status=approved');
+  modal(html`<form data-form="assign" data-id="${el.dataset.id}" class="form"><h3>${t('Tozalovchi tayinlash')}</h3>
+    <label class="field"><span>${t('Tozalovchi')}</span><select name="cleaner_id"><option value="">— ${t('olib tashlash')} —</option>${r.items.filter((c) => c.is_active).map((c) => html`<option value="${c.id}">${c.full_name} (${c.active_jobs} ${t('ish')}${c.rating ? ', ' + c.rating + '★' : ''})</option>`)}</select></label><p class="form-err" hidden></p>
+    <div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn" type="submit">${t('Saqlash')}</button></div></form>`);
+};
+forms.assign = async (form) => { const v = form.elements.cleaner_id.value; await post(`/api/bookings/${form.dataset.id}/assign`, { cleaner_id: v ? +v : null }); closeModal(); toast(t('Saqlandi')); refresh(); };
+
+async function users({ query }) {
+  const role = query.get('role') || '', q = query.get('q') || '';
+  const r = await get(`/api/admin/users?limit=100${role ? '&role=' + role : ''}${q ? '&q=' + encodeURIComponent(q) : ''}`);
+  return { title: t('Foydalanuvchilar'), html: html`<h1>${t('Foydalanuvchilar')} <small class="muted">(${r.total})</small></h1>
+    <div class="row gap wrap filters"><div class="tabs">${['', 'customer', 'cleaner', 'admin'].map((s) => html`<a class="${s === role ? 'on' : ''}" href="#/admin/users${s ? '?role=' + s : ''}">${s ? t({ customer: 'Mijozlar', cleaner: 'Tozalovchilar', admin: 'Adminlar' }[s]) : t('Hammasi')}</a>`)}</div>
+    <form data-form="usr-search" class="row gap"><input name="q" value="${q}" placeholder="${t('Ism, email, telefon')}"><button class="btn ghost sm">${t('Qidirish')}</button></form></div>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>${t('Ism')}</th><th>Email</th><th>${t('Rol')}</th><th>${t('Buyurtmalar')}</th><th></th></tr></thead><tbody>
+    ${r.items.map((u) => html`<tr class="${u.is_active ? '' : 'off'}"><td>${u.full_name}${u.is_demo ? html` <span class="badge">demo</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">${t('bloklangan')}</span>`}</td><td>${u.email}<br><small>${u.phone || ''}</small></td><td>${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Admin' }[u.role])}</td><td>${u.bookings}</td>
+      <td class="right">${u.id === state.user.id ? '' : html`<button class="btn ghost sm" data-act="usr-block" data-id="${u.id}" data-block="${u.is_active ? 1 : 0}">${u.is_active ? t('Bloklash') : t('Blokdan chiqarish')}</button> <button class="btn ghost sm" data-act="usr-role" data-id="${u.id}" data-role="${u.role}">${t('Rol')}</button>`}</td></tr>`)}</tbody></table></div>` };
+}
+forms['usr-search'] = (form) => go(`/admin/users?q=${encodeURIComponent(form.elements.q.value.trim())}`);
+act['usr-block'] = async (el) => {
+  if (el.dataset.block === '1') modal(html`<form data-form="block" data-id="${el.dataset.id}" class="form"><h3>${t('Foydalanuvchini bloklash')}</h3><label class="field"><span>${t('Sabab')}</span><input name="reason" required maxlength="300"></label><p class="form-err" hidden></p>
+    <div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn danger" type="submit">${t('Bloklash')}</button></div></form>`);
+  else { await post(`/api/admin/users/${el.dataset.id}/block`, { blocked: false }); toast(t('Bajarildi')); refresh(); }
+};
+forms.block = async (form) => { await post(`/api/admin/users/${form.dataset.id}/block`, { blocked: true, reason: form.elements.reason.value }); closeModal(); toast(t('Bloklandi')); refresh(); };
+act['usr-role'] = (el) => modal(html`<form data-form="role" data-id="${el.dataset.id}" class="form"><h3>${t("Rolni o'zgartirish")}</h3><label class="field"><span>${t('Rol')}</span><select name="role">${['customer', 'cleaner', 'admin'].map((r) => html`<option value="${r}" ${r === el.dataset.role ? 'selected' : ''}>${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Admin' }[r])}</option>`)}</select></label>
+  <p class="muted">${t("Foydalanuvchi yangi rol bilan qayta kirishi kerak bo'ladi.")}</p><p class="form-err" hidden></p><div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn" type="submit">${t('Saqlash')}</button></div></form>`);
+forms.role = async (form) => { await post(`/api/admin/users/${form.dataset.id}/role`, { role: form.elements.role.value }); closeModal(); toast(t('Saqlandi')); refresh(); };
+
+async function cleaners({ query }) {
+  const status = query.get('status') || '';
+  const [r, cat] = await Promise.all([get(`/api/admin/cleaners${status ? '?status=' + status : ''}`), loadCatalog()]);
+  const areaName = (id) => loc(cat.areas.find((a) => a.id === id) || {});
+  return { title: t('Tozalovchilar'), html: html`<h1>${t('Tozalovchilar va arizalar')}</h1><div class="tabs">${['', 'pending', 'approved', 'rejected'].map((s) => html`<a class="${s === status ? 'on' : ''}" href="#/admin/cleaners${s ? '?status=' + s : ''}">${t({ '': 'Hammasi', pending: 'Arizalar', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' }[s])}</a>`)}</div>
+    ${r.items.length ? r.items.map((c) => html`<div class="card"><div class="row between wrap"><div><b>${c.full_name}</b> <span class="badge ${c.status === 'approved' ? 'ok' : c.status === 'rejected' ? 'bad' : 'warn'}">${t({ pending: 'Ariza', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' }[c.status])}</span>
+      <small>${c.email} · ${c.phone || ''}</small><small>${t('Tajriba')}: ${c.experience_years} ${t('yil')} · ${c.completed} ${t('ish')}${c.rating ? ` · ${c.rating}★` : ''} · ${t('Topgan')}: ${money(c.earned)}</small>
+      <small>${c.areas.length ? c.areas.map(areaName).join(', ') : t('Hududlar tanlanmagan')}</small>${c.bio ? html`<p>${c.bio}</p>` : ''}${c.reject_reason ? html`<small class="muted">${t('Sabab')}: ${c.reject_reason}</small>` : ''}</div>
+      <div class="row gap">${c.status !== 'approved' ? html`<button class="btn sm" data-act="cl-approve" data-id="${c.id}">${t('Tasdiqlash')}</button>` : ''}${c.status !== 'rejected' ? html`<button class="btn ghost sm" data-act="cl-reject" data-id="${c.id}">${t('Rad etish')}</button>` : ''}</div></div></div>`) : empty(t("Bo'sh"))}` };
+}
+act['cl-approve'] = async (el) => { await post(`/api/admin/cleaners/${el.dataset.id}/approve`); toast(t('Tasdiqlandi')); refresh(); };
+act['cl-reject'] = (el) => modal(html`<form data-form="reject" data-id="${el.dataset.id}" class="form"><h3>${t('Arizani rad etish')}</h3><label class="field"><span>${t('Sabab')}</span><input name="reason" required minlength="3" maxlength="300"></label><p class="form-err" hidden></p>
+  <div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn danger" type="submit">${t('Rad etish')}</button></div></form>`);
+forms.reject = async (form) => { await post(`/api/admin/cleaners/${form.dataset.id}/reject`, { reason: form.elements.reason.value }); closeModal(); toast(t('Bajarildi')); refresh(); };
+
+// ----- Katalog -----
+const KINDS = {
+  services: { title: 'Xizmatlar', api: 'services', fields: [['slug', 'Slug (lotin)', 'text'], ['name_uz', 'Nomi (uz)', 'text'], ['name_ru', 'Nomi (ru)', 'text'], ['desc_uz', 'Tavsif (uz)', 'text'], ['desc_ru', 'Tavsif (ru)', 'text'], ['icon', 'Ikonka (sparkle, shine, brush, box, office)', 'text'],
+    ['base_price', 'Asosiy narx', 'number'], ['price_per_room', 'Har bir xona', 'number'], ['price_per_bathroom', 'Har bir hammom', 'number'], ['base_minutes', 'Asosiy daqiqa', 'number'], ['minutes_per_room', 'Xona uchun daqiqa', 'number'], ['minutes_per_bathroom', 'Hammom uchun daqiqa', 'number']] },
+  extras: { title: "Qo'shimcha xizmatlar", api: 'extras', fields: [['slug', 'Slug (lotin)', 'text'], ['name_uz', 'Nomi (uz)', 'text'], ['name_ru', 'Nomi (ru)', 'text'], ['price', 'Narx', 'number'], ['minutes', 'Daqiqa', 'number']] },
+  areas: { title: 'Tumanlar', api: 'areas', fields: [['slug', 'Slug (lotin)', 'text'], ['name_uz', 'Nomi (uz)', 'text'], ['name_ru', 'Nomi (ru)', 'text'], ['surcharge', "Qo'shimcha to'lov", 'number']] },
+};
+let catItems = {};
+async function catalog({ query }) {
+  const kind = KINDS[query.get('k')] ? query.get('k') : 'services';
+  const r = await get(`/api/admin/${KINDS[kind].api}`);
+  catItems = Object.fromEntries(r.items.map((x) => [x.id, x]));
+  return { title: t('Katalog'), html: html`<h1>${t('Katalog')}</h1><div class="tabs">${Object.entries(KINDS).map(([k, v]) => html`<a class="${k === kind ? 'on' : ''}" href="#/admin/catalog?k=${k}">${t(v.title)}</a>`)}</div>
+    ${r.items.map((x) => html`<div class="card row-card ${x.is_active ? '' : 'off'}"><div><b>${x.name_uz}</b> <small>/ ${x.name_ru}</small><small>${x.slug}${x.base_price != null ? ' · ' + money(x.base_price) : x.price != null ? ' · ' + money(x.price) : x.surcharge != null ? ' · +' + money(x.surcharge) : ''}${x.is_active ? '' : ' · ' + t('o\'chirilgan')}</small></div>
+      <button class="btn ghost sm" data-act="cat-edit" data-kind="${kind}" data-id="${x.id}">${t('Tahrirlash')}</button></div>`)}
+    <button class="btn" data-act="cat-edit" data-kind="${kind}" data-id="0">+ ${t("Qo'shish")}</button>` };
+}
+act['cat-edit'] = (el) => {
+  const k = KINDS[el.dataset.kind], x = catItems[el.dataset.id] || { is_active: 1, icon: 'sparkle' };
+  modal(html`<form data-form="cat" data-kind="${el.dataset.kind}" data-id="${el.dataset.id}" class="form"><h3>${t(k.title)}</h3>
+    ${k.fields.map(([n, label, type]) => html`<label class="field"><span>${t(label)}</span><input name="${n}" type="${type}" value="${x[n] ?? (type === 'number' ? 0 : '')}" ${n.startsWith('desc') ? '' : 'required'}></label>`)}
+    <label class="check"><input type="checkbox" name="is_active" ${x.is_active ? 'checked' : ''}> <span>${t('Faol')}</span></label><p class="form-err" hidden></p>
+    <div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn" type="submit">${t('Saqlash')}</button></div></form>`, { wide: true });
+};
+forms.cat = async (form) => {
+  const k = KINDS[form.dataset.kind], body = { is_active: form.elements.is_active.checked };
+  for (const [n, , type] of k.fields) body[n] = type === 'number' ? +form.elements[n].value || 0 : form.elements[n].value;
+  if (+form.dataset.id) await put(`/api/admin/${k.api}/${form.dataset.id}`, body); else await post(`/api/admin/${k.api}`, body);
+  await loadCatalog(true); closeModal(); toast(t('Saqlandi')); refresh();
+};
+
+async function settings() {
+  const s = await get('/api/admin/settings');
+  const f = (n, label, type = 'number', extra = '') => html`<label class="field"><span>${t(label)}</span><input name="${n}" type="${type}" value="${s[n]}" ${extra} required></label>`;
+  return { title: t('Sozlamalar'), html: html`<h1>${t('Sozlamalar')}</h1><form data-form="settings" class="card form">
+    <h3>${t('Komissiya va qoidalar')}</h3>${f('commission_percent', 'Komissiya (%)', 'number', 'step="0.5" min="0" max="50"')}<p class="hint">${t("Faqat yangi buyurtmalarga qo'llanadi: eski buyurtmalarda komissiya o'zgarmaydi.")}</p>
+    <div class="two">${f('min_lead_hours', 'Eng kam oldindan (soat)')}${f('max_days_ahead', 'Eng ko\'p oldindan (kun)')}</div><div class="two">${f('work_start', 'Ish boshlanishi (soat)')}${f('work_end', 'Ish tugashi (soat)')}</div>${f('free_cancel_hours', 'Bepul bekor qilish (soat)')}
+    <h3>${t('Aloqa')}</h3>${f('phone', 'Telefon', 'text')}${f('email', 'Email', 'email')}<label class="field"><span>Telegram (${t('foydalanuvchi nomi')})</span><input name="telegram" value="${s.telegram}"></label>
+    <p class="form-err" hidden></p><button class="btn" type="submit">${t('Saqlash')}</button></form>` };
+}
+forms.settings = async (form) => {
+  const d = formData(form);
+  for (const k of ['commission_percent', 'min_lead_hours', 'max_days_ahead', 'work_start', 'work_end', 'free_cancel_hours']) d[k] = +d[k];
+  await put('/api/admin/settings', d); await loadCatalog(true); toast(t('Saqlandi'));
+};
+
+async function reviews() {
+  const r = await get('/api/admin/reviews');
+  return { title: t('Sharhlar'), html: html`<h1>${t('Sharhlar')}</h1>${r.items.length ? r.items.map((x) => html`<div class="card ${x.is_hidden ? 'off' : ''}"><div class="row between wrap"><div><div class="stars">${stars(x.rating)}</div><b>${x.customer}</b> → ${x.cleaner} <small>№${x.booking_id}</small><p>${x.comment || ''}</p></div>
+    <div class="row gap"><button class="btn ghost sm" data-act="rv" data-id="${x.id}" data-k="hidden" data-v="${x.is_hidden ? 0 : 1}">${x.is_hidden ? t("Ko'rsatish") : t('Yashirish')}</button>
+    ${x.publish_ok ? html`<button class="btn ${x.is_featured ? '' : 'ghost'} sm" data-act="rv" data-id="${x.id}" data-k="featured" data-v="${x.is_featured ? 0 : 1}">★ ${t('Bosh sahifada')}</button>` : ''}</div></div></div>`) : empty(t("Sharhlar yo'q"))}` };
+}
+act.rv = async (el) => { await post(`/api/admin/reviews/${el.dataset.id}`, { [el.dataset.k]: el.dataset.v === '1' }); refresh(); };
+
+async function complaints({ query }) {
+  const status = query.get('status') || '';
+  const r = await get(`/api/admin/complaints${status ? '?status=' + status : ''}`);
+  return { title: t('Shikoyatlar'), html: html`<h1>${t('Shikoyatlar')}</h1><div class="tabs">${['', 'open', 'in_review', 'resolved', 'rejected'].map((s) => html`<a class="${s === status ? 'on' : ''}" href="#/admin/complaints${s ? '?status=' + s : ''}">${t({ '': 'Hammasi', open: 'Ochiq', in_review: "Ko'rilmoqda", resolved: 'Hal qilingan', rejected: 'Rad etilgan' }[s])}</a>`)}</div>
+    ${r.items.length ? r.items.map((c) => html`<div class="card"><div class="row between wrap"><div><b>${c.author}</b> → ${c.against || '—'} <a href="#/admin/bookings/${c.booking_id}">№${c.booking_id}</a> <span class="badge">${t({ open: 'Ochiq', in_review: "Ko'rilmoqda", resolved: 'Hal qilingan', rejected: 'Rad etilgan' }[c.status])}</span><p>${c.reason}</p>${c.resolution ? html`<small class="muted">${t('Qaror')}: ${c.resolution}</small>` : ''}<small>${fmtStamp(c.created_at)}</small></div>
+      <button class="btn ghost sm" data-act="cmp-open" data-id="${c.id}">${t('Ko\'rib chiqish')}</button></div></div>`) : empty(t("Shikoyatlar yo'q"))}` };
+}
+act['cmp-open'] = (el) => modal(html`<form data-form="cmp" data-id="${el.dataset.id}" class="form"><h3>${t('Shikoyatni hal qilish')}</h3>
+  <label class="field"><span>${t('Holat')}</span><select name="status"><option value="in_review">${t("Ko'rilmoqda")}</option><option value="resolved">${t('Hal qilindi')}</option><option value="rejected">${t('Rad etildi')}</option></select></label>
+  <label class="field"><span>${t('Qaror matni')}</span><textarea name="resolution" maxlength="1000" rows="3"></textarea></label><p class="form-err" hidden></p>
+  <div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn" type="submit">${t('Saqlash')}</button></div></form>`);
+forms.cmp = async (form) => { const d = formData(form); await post(`/api/admin/complaints/${form.dataset.id}`, { status: d.status, resolution: d.resolution || undefined }); closeModal(); toast(t('Saqlandi')); refresh(); };
+
+async function payments() {
+  const r = await get('/api/admin/payments');
+  return { title: t("To'lovlar"), html: html`<h1>${t("To'lovlar")}</h1><div class="table-wrap"><table class="tbl"><thead><tr><th>№</th><th>${t('Mijoz')}</th><th>${t('Usul')}</th><th>${t('Summa')}</th><th>${t('Holat')}</th><th>${t('Vaqt')}</th></tr></thead><tbody>
+    ${r.items.map((p) => html`<tr><td><a href="#/admin/bookings/${p.booking_id}">${p.booking_id}</a></td><td>${p.customer}</td><td>${t(PAY[p.provider] || p.provider)}</td><td>${money(p.amount)}</td><td>${t({ paid: "To'langan", refunded: 'Qaytarilgan' }[p.status] || p.status)}</td><td>${fmtStamp(p.created_at)}</td></tr>`)}</tbody></table></div>` };
+}
+async function audit() {
+  const r = await get('/api/admin/audit');
+  return { title: 'Audit', html: html`<h1>${t('Audit jurnali')}</h1><div class="table-wrap"><table class="tbl"><thead><tr><th>${t('Vaqt')}</th><th>${t('Kim')}</th><th>${t('Amal')}</th><th>${t('Obyekt')}</th></tr></thead><tbody>
+    ${r.items.map((a) => html`<tr><td>${fmtStamp(a.created_at)}</td><td>${a.actor || '—'}</td><td>${a.action}</td><td>${a.target_type || ''} ${a.target_id ?? ''}</td></tr>`)}</tbody></table></div>` };
+}
+async function messages() {
+  const r = await get('/api/admin/messages');
+  return { title: t('Xabarlar'), html: html`<h1>${t('Aloqa xabarlari')}</h1>${r.items.length ? r.items.map((m) => html`<div class="card ${m.is_handled ? 'off' : ''}"><div class="row between wrap"><div><b>${m.name}</b> <small>${m.contact}</small><p>${m.message}</p><small>${fmtStamp(m.created_at)}</small></div>
+    ${m.is_handled ? '' : html`<button class="btn ghost sm" data-act="msg-done" data-id="${m.id}">✓ ${t("Ko'rib chiqildi")}</button>`}</div></div>`) : empty(t("Xabarlar yo'q"))}` };
+}
+act['msg-done'] = async (el) => { await post(`/api/admin/messages/${el.dataset.id}/handle`); refresh(); };
+
+export const adminRoutes = [
+  { path: '/admin', roles: R, render: dashboard }, { path: '/admin/bookings', roles: R, render: bookings }, { path: '/admin/bookings/:id', roles: R, render: bookingDetail },
+  { path: '/admin/users', roles: R, render: users }, { path: '/admin/cleaners', roles: R, render: cleaners }, { path: '/admin/catalog', roles: R, render: catalog },
+  { path: '/admin/settings', roles: R, render: settings }, { path: '/admin/reviews', roles: R, render: reviews }, { path: '/admin/complaints', roles: R, render: complaints },
+  { path: '/admin/payments', roles: R, render: payments }, { path: '/admin/audit', roles: R, render: audit }, { path: '/admin/messages', roles: R, render: messages },
+];

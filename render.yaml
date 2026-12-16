@@ -1,83 +1,32 @@
-# Render Blueprint: Dashboard > New > Blueprint > pick this repository.
-# Values marked "sync: false" are typed into the Render dashboard and are never stored in git.
 services:
-  # The website: static files on a CDN. It does not sleep.
   - type: web
-    name: saranjom-web
-    runtime: static
-    buildCommand: npm ci --include=dev && npm run build:shared && npm run build -w @saranjom/web
-    staticPublishPath: frontend/out
-    autoDeployTrigger: checksPass
-    envVars:
-      - key: NODE_VERSION
-        value: "24"
-      - key: NEXT_PUBLIC_API_URL
-        sync: false
-      - key: NEXT_PUBLIC_SUPABASE_URL
-        sync: false
-      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-        sync: false
-      - key: NEXT_PUBLIC_PAYMENTS_TEST_MODE
-        value: "false"
-    headers:
-      # scripts/serve-static.mjs reads the /* headers from this file, so tests run under the same policy.
-      - path: /*
-        name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.onrender.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-      - path: /*
-        name: X-Content-Type-Options
-        value: nosniff
-      - path: /*
-        name: X-Frame-Options
-        value: DENY
-      - path: /*
-        name: Referrer-Policy
-        value: strict-origin-when-cross-origin
-      - path: /*
-        name: Permissions-Policy
-        value: "camera=(), microphone=(), geolocation=()"
-      - path: /*
-        name: Strict-Transport-Security
-        value: max-age=31536000
-      - path: /_next/static/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable
-      - path: /sw.js
-        name: Cache-Control
-        value: no-cache
-
-  # The API: a free web service. It sleeps after 15 minutes without traffic and takes about a minute to wake.
-  - type: web
-    name: saranjom-api
-    runtime: node
+    name: saranjom
+    runtime: docker
     plan: free
-    region: frankfurt
-    buildCommand: npm ci --include=dev && npm run build:shared && npm run build -w @saranjom/api
-    startCommand: node backend/dist/main.js
-    healthCheckPath: /health
-    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
-      - key: NODE_VERSION
-        value: "24"
-      - key: NODE_ENV
+      - key: APP_ENV
         value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SEED_DEMO
+        value: "1"
+      - key: DEMO_MODE
+        value: "1"
+      - key: SUPABASE_BUCKET
+        value: saranjom-data
+      - key: PUBLIC_URL
+        sync: false
       - key: SUPABASE_URL
         sync: false
-      - key: SUPABASE_SECRET_KEY
+      - key: SUPABASE_SERVICE_KEY
         sync: false
-      - key: DATABASE_URL
+      - key: ADMIN_EMAILS
         sync: false
-      - key: DATABASE_CA_CERT
+      - key: ADMIN_PASSWORD
         sync: false
-      - key: WEB_ORIGIN
+      - key: EMAIL_RELAY_URL
         sync: false
-      - key: PAYMENTS_TEST_MODE
-        value: "false"
-      - key: PAYMENTS_WEBHOOK_SECRET
-        generateValue: true
-      - key: VAPID_PUBLIC_KEY
-        sync: false
-      - key: VAPID_PRIVATE_KEY
-        sync: false
-      - key: VAPID_SUBJECT
+      - key: EMAIL_RELAY_TOKEN
         sync: false

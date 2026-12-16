@@ -1,0 +1,15 @@
+{
+  "name": "SARANJOM — uy tozalash xizmati",
+  "short_name": "SARANJOM",
+  "description": "Uy tozalash xizmatini onlayn buyurtma qiling",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f8f7",
+  "theme_color": "#0f766e",
+  "lang": "uz",
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

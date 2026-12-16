@@ -1,27 +1,23 @@
-node_modules/
-dist/
-.next/
-out/
-coverage/
-playwright-report/
-test-results/
-*.tsbuildinfo
-next-env.d.ts
-
-# secrets - never commit
+# Sirlar — HECH QACHON commit qilinmaydi
 .env
 .env.*
 !.env.example
-!**/.env.example
 *.pem
 *.key
-*.p12
 
-# supabase local state
-supabase/.branches/
-supabase/.temp/
+# Ma'lumotlar va keshlar
+data/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+node_modules/
 
-# backups and logs
+# Eski loyiha nusxalari va zaxiralar
+_nusxa_*/
 backups/
-*.log
 .DS_Store

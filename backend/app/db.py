@@ -1,0 +1,376 @@
+"""Ma'lumotlar bazasi: SQLite (WAL rejimi, tashqi kalitlar yoqilgan).
+
+Pul summalari INTEGER (butun so'm), foizlar basis points (20% = 2000) — floating-point ishlatilmaydi.
+Vaqt: Toshkent vaqti (UTC+5, yozgi vaqt yo'q), 'YYYY-MM-DD HH:MM' ko'rinishida matn sifatida saqlanadi.
+"""
+import json
+import sqlite3
+from contextlib import contextmanager
+from typing import Iterator
+
+from .config import settings
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name      TEXT    NOT NULL,
+    email          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    phone          TEXT,
+    phone_norm     TEXT,
+    password_hash  TEXT    NOT NULL,
+    role           TEXT    NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'cleaner', 'admin')),
+    lang           TEXT    NOT NULL DEFAULT 'uz' CHECK (lang IN ('uz', 'ru')),
+    is_active      INTEGER NOT NULL DEFAULT 1,
+    block_reason   TEXT,
+    email_verified INTEGER NOT NULL DEFAULT 0,
+    is_demo        INTEGER NOT NULL DEFAULT 0,
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+    deleted_at     TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_users_phone ON users(phone_norm) WHERE phone_norm IS NOT NULL AND deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id         TEXT    PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ip         TEXT,
+    user_agent TEXT,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    last_seen  TEXT    NOT NULL DEFAULT (datetime('now')),
+    revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS codes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    purpose    TEXT    NOT NULL,
+    target     TEXT    NOT NULL,
+    code_hash  TEXT    NOT NULL,
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT    NOT NULL,
+    used_at    TEXT,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_codes_target ON codes(purpose, target);
+
+CREATE TABLE IF NOT EXISTS areas (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug      TEXT    NOT NULL UNIQUE,
+    name_uz   TEXT    NOT NULL,
+    name_ru   TEXT    NOT NULL,
+    surcharge INTEGER NOT NULL DEFAULT 0 CHECK (surcharge >= 0),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS services (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug                 TEXT    NOT NULL UNIQUE,
+    name_uz              TEXT    NOT NULL,
+    name_ru              TEXT    NOT NULL,
+    desc_uz              TEXT    NOT NULL DEFAULT '',
+    desc_ru              TEXT    NOT NULL DEFAULT '',
+    icon                 TEXT    NOT NULL DEFAULT 'sparkle',
+    base_price           INTEGER NOT NULL CHECK (base_price >= 0),
+    price_per_room       INTEGER NOT NULL DEFAULT 0 CHECK (price_per_room >= 0),
+    price_per_bathroom   INTEGER NOT NULL DEFAULT 0 CHECK (price_per_bathroom >= 0),
+    base_minutes         INTEGER NOT NULL DEFAULT 60 CHECK (base_minutes > 0),
+    minutes_per_room     INTEGER NOT NULL DEFAULT 30,
+    minutes_per_bathroom INTEGER NOT NULL DEFAULT 30,
+    is_active            INTEGER NOT NULL DEFAULT 1,
+    sort                 INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS extras (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug      TEXT    NOT NULL UNIQUE,
+    name_uz   TEXT    NOT NULL,
+    name_ru   TEXT    NOT NULL,
+    price     INTEGER NOT NULL CHECK (price >= 0),
+    minutes   INTEGER NOT NULL DEFAULT 30,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS addresses (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    label      TEXT    NOT NULL,
+    area_id    INTEGER NOT NULL REFERENCES areas(id),
+    street     TEXT    NOT NULL,
+    apartment  TEXT,
+    notes      TEXT,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_addresses_user ON addresses(user_id);
+
+CREATE TABLE IF NOT EXISTS cleaner_profiles (
+    user_id          INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    bio              TEXT,
+    experience_years INTEGER NOT NULL DEFAULT 0 CHECK (experience_years BETWEEN 0 AND 60),
+    status           TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    reject_reason    TEXT,
+    is_available     INTEGER NOT NULL DEFAULT 1,
+    show_publicly    INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS cleaner_areas (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    area_id INTEGER NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, area_id)
+);
+
+CREATE TABLE IF NOT EXISTS bookings (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id      INTEGER NOT NULL REFERENCES users(id),
+    cleaner_id       INTEGER REFERENCES users(id),
+    service_id       INTEGER NOT NULL REFERENCES services(id),
+    area_id          INTEGER NOT NULL REFERENCES areas(id),
+    service_name_uz  TEXT    NOT NULL,
+    service_name_ru  TEXT    NOT NULL,
+    area_name_uz     TEXT    NOT NULL,
+    area_name_ru     TEXT    NOT NULL,
+    addr_street      TEXT    NOT NULL,
+    addr_apartment   TEXT,
+    addr_notes       TEXT,
+    rooms            INTEGER NOT NULL CHECK (rooms BETWEEN 1 AND 20),
+    bathrooms        INTEGER NOT NULL CHECK (bathrooms BETWEEN 0 AND 10),
+    extras           TEXT    NOT NULL DEFAULT '[]',
+    scheduled_at     TEXT    NOT NULL,
+    ends_at          TEXT    NOT NULL,
+    duration_min     INTEGER NOT NULL CHECK (duration_min > 0),
+    price_total      INTEGER NOT NULL CHECK (price_total >= 0),
+    price_breakdown  TEXT    NOT NULL DEFAULT '[]',
+    commission_bps   INTEGER NOT NULL CHECK (commission_bps BETWEEN 0 AND 10000),
+    commission       INTEGER NOT NULL CHECK (commission >= 0),
+    cleaner_payout   INTEGER NOT NULL CHECK (cleaner_payout >= 0),
+    payment_method   TEXT    NOT NULL DEFAULT 'cash' CHECK (payment_method IN ('cash', 'test_card')),
+    payment_status   TEXT    NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid', 'refunded')),
+    status           TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'in_progress', 'completed', 'cancelled')),
+    note             TEXT,
+    cancel_reason    TEXT,
+    cancelled_by     TEXT,
+    completion_report TEXT,
+    confirmed_at     TEXT,
+    idempotency_key  TEXT,
+    is_demo          INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT    NOT NULL DEFAULT (datetime('now')),
+    updated_at       TEXT    NOT NULL DEFAULT (datetime('now')),
+    CHECK (commission + cleaner_payout = price_total)
+);
+CREATE INDEX IF NOT EXISTS ix_bookings_customer ON bookings(customer_id, status);
+CREATE INDEX IF NOT EXISTS ix_bookings_cleaner ON bookings(cleaner_id, status, scheduled_at);
+CREATE INDEX IF NOT EXISTS ix_bookings_status ON bookings(status, scheduled_at);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_bookings_idem ON bookings(customer_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS booking_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    type       TEXT    NOT NULL,
+    note       TEXT,
+    actor_id   INTEGER REFERENCES users(id),
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_events_booking ON booking_events(booking_id);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    sender_id  INTEGER NOT NULL REFERENCES users(id),
+    body       TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),
+    client_id  TEXT,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_messages_booking ON messages(booking_id, id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_messages_client ON messages(sender_id, client_id) WHERE client_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS message_reads (
+    booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    last_id    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (booking_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id  INTEGER NOT NULL UNIQUE REFERENCES bookings(id) ON DELETE CASCADE,
+    customer_id INTEGER NOT NULL REFERENCES users(id),
+    cleaner_id  INTEGER NOT NULL REFERENCES users(id),
+    rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment     TEXT,
+    is_hidden   INTEGER NOT NULL DEFAULT 0,
+    is_featured INTEGER NOT NULL DEFAULT 0,
+    publish_ok  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_reviews_cleaner ON reviews(cleaner_id);
+
+CREATE TABLE IF NOT EXISTS complaints (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id  INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    author_id   INTEGER NOT NULL REFERENCES users(id),
+    against_id  INTEGER REFERENCES users(id),
+    reason      TEXT    NOT NULL,
+    status      TEXT    NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_review', 'resolved', 'rejected')),
+    resolution  TEXT,
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+    resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_complaints_status ON complaints(status);
+
+CREATE TABLE IF NOT EXISTS payments (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    provider   TEXT    NOT NULL,
+    amount     INTEGER NOT NULL,
+    status     TEXT    NOT NULL CHECK (status IN ('paid', 'refunded', 'failed')),
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_payments_booking ON payments(booking_id);
+
+CREATE TABLE IF NOT EXISTS favorites (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, service_id)
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type       TEXT    NOT NULL,
+    params     TEXT    NOT NULL DEFAULT '{}',
+    link       TEXT    NOT NULL DEFAULT '',
+    is_read    INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id, is_read, id);
+
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    contact    TEXT NOT NULL,
+    message    TEXT NOT NULL,
+    is_handled INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    action      TEXT NOT NULL,
+    target_type TEXT,
+    target_id   INTEGER,
+    details     TEXT,
+    ip          TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_audit_created ON audit_logs(id DESC);
+"""
+
+# Boshlang'ich katalog (narxlar — so'mda). Admin panelidan o'zgartiriladi.
+AREAS = [
+    ("yunusobod", "Yunusobod", "Юнусабад", 0), ("mirzo-ulugbek", "Mirzo Ulug'bek", "Мирзо-Улугбек", 0),
+    ("mirobod", "Mirobod", "Мирабад", 0), ("yakkasaroy", "Yakkasaroy", "Яккасарай", 0),
+    ("shayxontohur", "Shayxontohur", "Шайхантахур", 0), ("chilonzor", "Chilonzor", "Чиланзар", 0),
+    ("olmazor", "Olmazor", "Алмазар", 10000), ("uchtepa", "Uchtepa", "Учтепа", 10000),
+    ("yashnobod", "Yashnobod", "Яшнабад", 10000), ("sergeli", "Sergeli", "Сергели", 20000),
+    ("yangihayot", "Yangihayot", "Янгихаёт", 25000), ("bektemir", "Bektemir", "Бектемир", 25000),
+]
+SERVICES = [
+    # slug, uz, ru, desc_uz, desc_ru, icon, base, per_room, per_bath, base_min, min_room, min_bath
+    ("standard", "Kundalik tozalash", "Поддерживающая уборка",
+     "Chang artish, pol yuvish, oshxona va hammom yuzalarini tozalash, axlat chiqarish.",
+     "Пыль, полы, поверхности кухни и санузла, вынос мусора.", "sparkle", 100000, 40000, 30000, 60, 30, 30),
+    ("deep", "Bosh tozalash", "Генеральная уборка",
+     "Burchaklar, plintuslar, mebel orqasi, yog' va ohak dog'larini chuqur tozalash.",
+     "Углы, плинтусы, за мебелью, глубокое удаление жира и известкового налёта.", "shine", 220000, 80000, 60000, 120, 60, 45),
+    ("after-renovation", "Ta'mirdan keyin", "После ремонта",
+     "Qurilish changi, bo'yoq va sement izlarini maxsus vositalar bilan olib tashlash.",
+     "Строительная пыль, следы краски и цемента со специальными средствами.", "brush", 350000, 120000, 70000, 180, 75, 45),
+    ("move-in-out", "Ko'chish oldidan va keyin", "Перед и после переезда",
+     "Bo'sh uyni shkaf ichlari bilan birga to'liq tozalash.",
+     "Полная уборка пустой квартиры, включая шкафы внутри.", "box", 250000, 90000, 60000, 150, 60, 45),
+    ("office", "Ofis tozalash", "Уборка офиса",
+     "Ish stollari, pol, umumiy zonalar va sanitar xonalarni tozalash.",
+     "Рабочие столы, полы, общие зоны и санузлы.", "office", 180000, 45000, 40000, 90, 30, 30),
+]
+EXTRAS = [
+    ("oven", "Duxovka ichini tozalash", "Духовка внутри", 40000, 30),
+    ("fridge", "Muzlatkich ichini tozalash", "Холодильник внутри", 40000, 30),
+    ("windows", "Derazalarni yuvish", "Мытьё окон", 80000, 60),
+    ("balcony", "Balkonni tozalash", "Уборка балкона", 50000, 30),
+    ("ironing", "Kiyim dazmollash (1 soat)", "Глажка (1 час)", 50000, 60),
+    ("cabinets", "Oshxona shkaflari ichi", "Кухонные шкафы внутри", 60000, 45),
+]
+DEFAULT_SETTINGS = {
+    "booking": {"min_lead_hours": 3, "max_days_ahead": 60, "work_start": 8, "work_end": 20, "free_cancel_hours": 12},
+    "contact": {"phone": "+998 90 000 00 00", "email": "hello@saranjom.uz", "telegram": "saranjom"},
+    "commission": {"bps": 2000},
+}
+PUBLIC_SETTINGS = ("booking", "contact")
+
+
+def connect() -> sqlite3.Connection:
+    con = sqlite3.connect(settings.DB_PATH, timeout=15, isolation_level=None, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    con.execute("PRAGMA journal_mode = WAL")
+    con.execute("PRAGMA synchronous = NORMAL")
+    con.execute("PRAGMA busy_timeout = 15000")
+    return con
+
+
+@contextmanager
+def get_db(immediate: bool = False) -> Iterator[sqlite3.Connection]:
+    """Tranzaksiya: muvaffaqiyatli chiqsa — commit, xato bo'lsa — rollback.
+    immediate=True — yozish qulfini darhol oladi (poyga bo'lishi mumkin bo'lgan amallar uchun)."""
+    con = connect()
+    try:
+        con.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
+        yield con
+        con.execute("COMMIT")
+    except BaseException:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        raise
+    finally:
+        con.close()
+
+
+def one(cur) -> dict | None:
+    r = cur.fetchone()
+    return dict(r) if r else None
+
+
+def rows(cur) -> list[dict]:
+    return [dict(r) for r in cur.fetchall()]
+
+
+def get_setting(db, key: str) -> dict:
+    r = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return json.loads(r["value"]) if r else dict(DEFAULT_SETTINGS[key])
+
+
+def init_db() -> None:
+    con = connect()
+    try:
+        con.executescript(SCHEMA)
+        n = con.execute("SELECT COUNT(*) FROM areas").fetchone()[0]
+        if n == 0:
+            for i, (slug, uz, ru, sur) in enumerate(AREAS, 1):
+                con.execute("INSERT INTO areas (slug, name_uz, name_ru, surcharge, sort) VALUES (?, ?, ?, ?, ?)", (slug, uz, ru, sur, i))
+            for i, s in enumerate(SERVICES, 1):
+                con.execute("INSERT INTO services (slug, name_uz, name_ru, desc_uz, desc_ru, icon, base_price, price_per_room, "
+                            "price_per_bathroom, base_minutes, minutes_per_room, minutes_per_bathroom, sort) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (*s, i))
+            for i, e in enumerate(EXTRAS, 1):
+                con.execute("INSERT INTO extras (slug, name_uz, name_ru, price, minutes, sort) VALUES (?, ?, ?, ?, ?, ?)", (*e, i))
+        for k, v in DEFAULT_SETTINGS.items():
+            con.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, json.dumps(v)))
+    finally:
+        con.close()
