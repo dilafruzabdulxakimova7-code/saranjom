@@ -17,3 +17,5 @@ create table if not exists public.users_view (
 -- Ommaviy kirishni yopamiz: faqat service_role (backend) yoza oladi
 alter table public.users_view enable row level security;
 revoke all on public.users_view from anon, authenticated;
+-- Yangi Supabase loyihalarida jadvalga API huquqi o`z-o`zidan berilmaydi: backend (service_role) uchun aniq beramiz
+grant all on public.users_view to service_role;
