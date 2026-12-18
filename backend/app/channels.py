@@ -61,7 +61,20 @@ def send_email(to: str, subject: str, body: str) -> bool:
 CODE_TEXT = {
     "uz": ("SARANJOM: parolni tiklash kodi", "Parolni tiklash kodingiz: {code}\nKod {min} daqiqa amal qiladi. Siz so'ramagan bo'lsangiz, xatni e'tiborsiz qoldiring."),
     "ru": ("SARANJOM: код восстановления пароля", "Ваш код восстановления пароля: {code}\nКод действует {min} мин. Если вы не запрашивали его, проигнорируйте письмо."),
+    "en": ("SARANJOM: password reset code", "Your password reset code: {code}\nThe code is valid for {min} minutes. If you did not ask for it, ignore this email."),
 }
+
+
+SIGNUP_TEXT = {
+    "uz": ("SARANJOM: emailni tasdiqlash kodi", "Ro'yxatdan o'tishni yakunlash kodingiz: {code}\nKod {min} daqiqa amal qiladi. Siz so'ramagan bo'lsangiz, xatni e'tiborsiz qoldiring."),
+    "ru": ("SARANJOM: код подтверждения email", "Ваш код для завершения регистрации: {code}\nКод действует {min} мин. Если вы не запрашивали его, проигнорируйте письмо."),
+    "en": ("SARANJOM: confirm your email", "Your code to finish signing up: {code}\nThe code is valid for {min} minutes. If you did not ask for it, ignore this email."),
+}
+
+
+def send_signup_code(to: str, code: str, lang: str) -> bool:
+    subject, body = SIGNUP_TEXT.get(lang, SIGNUP_TEXT["uz"])
+    return send_email(to, subject, body.format(code=code, min=settings.CODE_TTL_MIN))
 
 
 def send_reset_code(to: str, code: str, lang: str) -> bool:

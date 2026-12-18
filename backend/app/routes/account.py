@@ -1,5 +1,6 @@
 """Mijoz va tozalovchi kabinetlari: manzillar, sevimlilar, tozalovchi profili, boshqaruv paneli, chat, bildirishnomalar."""
 import json
+from datetime import datetime, timedelta
 import sqlite3
 
 from starlette.exceptions import HTTPException
@@ -8,15 +9,16 @@ from starlette.routing import Route
 
 from ..db import get_db, one, rows
 from ..i18n import tr
+from ..levels import progress
 from ..schemas import AddressIn, CleanerProfileIn, MessageIn
 from ..security import message_limiter, require
-from ..utils import fmt_dt, now_local, notify, ok, parse_body, path_int, q_int
+from ..utils import fmt_dt, now_local, notify, notify_admins, ok, parse_body, path_int, q_int
 from .bookings import booking_view, cleaner_approved, get_visible
 
 
 # ---------------- Manzillar ----------------
 def _addr_rows(db, user_id: int) -> list[dict]:
-    return rows(db.execute("SELECT a.*, ar.name_uz AS area_name_uz, ar.name_ru AS area_name_ru FROM addresses a JOIN areas ar ON ar.id = a.area_id "
+    return rows(db.execute("SELECT a.*, ar.name_uz AS area_name_uz, ar.name_ru AS area_name_ru, ar.name_en AS area_name_en FROM addresses a JOIN areas ar ON ar.id = a.area_id "
                            "WHERE a.user_id = ? ORDER BY a.id DESC", (user_id,)))
 
 
@@ -100,8 +102,20 @@ async def customer_dashboard(request: Request):
                              "ORDER BY scheduled_at LIMIT 1", (user["id"], fmt_dt(now_local()))))
         to_review = rows(db.execute("SELECT * FROM bookings b WHERE customer_id = ? AND status = 'completed' AND cleaner_id IS NOT NULL "
                                     "AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id) ORDER BY scheduled_at DESC LIMIT 5", (user["id"],)))
-        return ok({"counts": {k: c[k] or 0 for k in c}, "next": booking_view(db, nxt, user) if nxt else None,
-                   "to_review": [booking_view(db, b, user) for b in to_review]})
+        live = one(db.execute("SELECT * FROM bookings WHERE customer_id = ? AND status = 'in_progress' ORDER BY scheduled_at DESC LIMIT 1", (user["id"],)))
+        last = one(db.execute("SELECT id, service_id, service_name_uz, service_name_ru, service_name_en, scheduled_at FROM bookings WHERE customer_id = ? AND status = 'completed' "
+                              "ORDER BY scheduled_at DESC, id DESC LIMIT 1", (user["id"],)))
+        now = now_local()
+        months = [f"{n // 12:04d}-{n % 12 + 1:02d}" for n in range(now.year * 12 + now.month - 6, now.year * 12 + now.month)]
+        by_month = {r["m"]: r["total"] for r in db.execute("SELECT substr(scheduled_at, 1, 7) AS m, SUM(price_total) AS total FROM bookings WHERE customer_id = ? AND status = 'completed' "
+                                                           "AND substr(scheduled_at, 1, 7) >= ? GROUP BY m", (user["id"], months[0]))}
+        count = lambda sql: db.execute(sql, (user["id"],)).fetchone()[0]  # noqa: E731
+        setup = {"addresses": count("SELECT COUNT(*) FROM addresses WHERE user_id = ?"), "bookings": count("SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status <> 'cancelled'"),
+                 "reviews": count("SELECT COUNT(*) FROM reviews WHERE customer_id = ?"), "passkeys": count("SELECT COUNT(*) FROM passkeys WHERE user_id = ?"),
+                 "favorites": count("SELECT COUNT(*) FROM favorites WHERE user_id = ?")}
+        return ok({"counts": {k: c[k] or 0 for k in c}, "next": booking_view(db, nxt, user) if nxt else None, "live": booking_view(db, live, user) if live else None,
+                   "to_review": [booking_view(db, b, user) for b in to_review], "last_completed": last, "setup": setup,
+                   "monthly": [{"month": m, "total": by_month.get(m, 0)} for m in months]})
 
 
 @require("cleaner")
@@ -124,10 +138,59 @@ async def cleaner_dashboard(request: Request):
             rt = one(db.execute("SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS n FROM reviews WHERE cleaner_id = ? AND is_hidden = 0", (user["id"],)))
             today = rows(db.execute("SELECT * FROM bookings WHERE cleaner_id = ? AND status IN ('accepted', 'in_progress') AND substr(scheduled_at, 1, 10) = ? "
                                     "ORDER BY scheduled_at", (user["id"], now.strftime("%Y-%m-%d"))))
+            months = [f"{n // 12:04d}-{n % 12 + 1:02d}" for n in range(now.year * 12 + now.month - 6, now.year * 12 + now.month)]
+            by_month = {r["m"]: r["total"] for r in db.execute("SELECT substr(scheduled_at, 1, 7) AS m, SUM(cleaner_payout) AS total FROM bookings "
+                                                               "WHERE cleaner_id = ? AND status = 'completed' AND substr(scheduled_at, 1, 7) >= ? GROUP BY m", (user["id"], months[0])).fetchall()}
+            dist = {str(n): 0 for n in range(1, 6)}
+            for r in db.execute("SELECT rating, COUNT(*) AS n FROM reviews WHERE cleaner_id = ? AND is_hidden = 0 GROUP BY rating", (user["id"],)):
+                dist[str(r["rating"])] = r["n"]
+            out["rating_dist"] = dist
+            out["level"] = progress(c["completed"] or 0, rt["avg"], rt["n"])
+            out["monthly"] = [{"month": m, "total": by_month.get(m, 0)} for m in months]
             out.update(counts={"offers": offers, "upcoming": c["upcoming"] or 0, "completed": c["completed"] or 0},
                        earnings={"total": c["earned"], "month": c["earned_month"]}, rating=rt,
                        today=[booking_view(db, b, user) for b in today])
         return ok(out)
+
+
+def _valid_date(value: str | None, fmt: str):
+    try:
+        return datetime.strptime(value or "", fmt)
+    except ValueError:
+        raise HTTPException(422, tr("Sana noto'g'ri"))
+
+
+@require("cleaner")
+async def cleaner_schedule(request: Request):
+    """Bir haftalik jadval: faqat o'zining qabul qilingan, bajarilayotgan va bajarilgan ishlari."""
+    user = request.state.user
+    start = _valid_date(request.query_params.get("start"), "%Y-%m-%d")
+    end = start + timedelta(days=7)
+    with get_db() as db:
+        items = [booking_view(db, b, user) for b in rows(db.execute(
+            "SELECT * FROM bookings WHERE cleaner_id = ? AND status IN ('accepted', 'in_progress', 'completed') AND substr(scheduled_at, 1, 10) >= ? AND substr(scheduled_at, 1, 10) < ? "
+            "ORDER BY scheduled_at", (user["id"], start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d"))))]
+    return ok({"items": items, "start": start.strftime("%Y-%m-%d")})
+
+
+@require("cleaner")
+async def cleaner_earnings(request: Request):
+    user = request.state.user
+    month = request.query_params.get("month") or now_local().strftime("%Y-%m")
+    first = _valid_date(month, "%Y-%m")
+    prev = (first.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    with get_db() as db:
+        def total(m: str) -> dict:
+            return one(db.execute("SELECT COUNT(*) AS jobs, COALESCE(SUM(cleaner_payout), 0) AS total FROM bookings WHERE cleaner_id = ? AND status = 'completed' AND substr(scheduled_at, 1, 7) = ?", (user["id"], m)))
+        now, before = total(month), total(prev)
+        by_service = rows(db.execute("SELECT service_name_uz AS name_uz, service_name_ru AS name_ru, service_name_en AS name_en, COUNT(*) AS count, SUM(cleaner_payout) AS total FROM bookings "
+                                     "WHERE cleaner_id = ? AND status = 'completed' AND substr(scheduled_at, 1, 7) = ? GROUP BY service_id ORDER BY total DESC", (user["id"], month)))
+        items = rows(db.execute("SELECT id, scheduled_at, service_name_uz, service_name_ru, service_name_en, area_name_uz, area_name_ru, area_name_en, cleaner_payout AS payout FROM bookings "
+                                "WHERE cleaner_id = ? AND status = 'completed' AND substr(scheduled_at, 1, 7) = ? ORDER BY scheduled_at DESC, id DESC", (user["id"], month)))
+        months = [r["m"] for r in db.execute("SELECT DISTINCT substr(scheduled_at, 1, 7) AS m FROM bookings WHERE cleaner_id = ? AND status = 'completed' ORDER BY m DESC LIMIT 24", (user["id"],))]
+        best = db.execute("SELECT MAX(total) FROM (SELECT SUM(cleaner_payout) AS total FROM bookings WHERE cleaner_id = ? AND status = 'completed' GROUP BY substr(scheduled_at, 1, 7))", (user["id"],)).fetchone()[0] or 0
+    return ok({"month": month, "total": now["total"], "jobs": now["jobs"], "avg": round(now["total"] / now["jobs"]) if now["jobs"] else 0, "prev_total": before["total"],
+               "best_month_total": best, "by_service": by_service, "items": items, "months": months})
 
 
 @require("cleaner")
@@ -152,6 +215,17 @@ async def cleaner_update(request: Request):
                     raise HTTPException(422, tr("Hudud topilmadi yoki faol emas"))
             db.execute("DELETE FROM cleaner_areas WHERE user_id = ?", (user["id"],))
             db.executemany("INSERT INTO cleaner_areas (user_id, area_id) VALUES (?, ?)", [(user["id"], i) for i in ids])
+    return ok()
+
+
+@require("cleaner")
+async def reapply(request: Request):
+    user = request.state.user
+    with get_db(immediate=True) as db:
+        cur = db.execute("UPDATE cleaner_profiles SET status = 'pending', reject_reason = NULL WHERE user_id = ? AND status = 'rejected'", (user["id"],))
+        if cur.rowcount != 1:
+            raise HTTPException(409, tr("Qayta ariza faqat rad etilgandan keyin topshiriladi"))
+        notify_admins(db, "application_new", "/#/admin/cleaners?status=pending", name=user["full_name"])
     return ok()
 
 
@@ -218,7 +292,7 @@ async def conversations(request: Request):
         else:
             cond, params = "(b.customer_id = ? OR b.cleaner_id = ?)", [user["id"], user["id"]]
         items = rows(db.execute(f"""
-            SELECT b.id AS booking_id, b.status, b.service_name_uz, b.service_name_ru, b.scheduled_at,
+            SELECT b.id AS booking_id, b.status, b.service_name_uz, b.service_name_ru, b.service_name_en, b.scheduled_at,
                    cu.full_name AS customer, cl.full_name AS cleaner,
                    (SELECT body FROM messages WHERE booking_id = b.id ORDER BY id DESC LIMIT 1) AS last_body,
                    (SELECT created_at FROM messages WHERE booking_id = b.id ORDER BY id DESC LIMIT 1) AS last_at,
@@ -269,8 +343,11 @@ routes = [
     Route("/api/favorites/{id}", toggle_favorite, methods=["POST"]),
     Route("/api/customer/dashboard", customer_dashboard, methods=["GET"]),
     Route("/api/cleaner/dashboard", cleaner_dashboard, methods=["GET"]),
+    Route("/api/cleaner/schedule", cleaner_schedule, methods=["GET"]),
+    Route("/api/cleaner/earnings", cleaner_earnings, methods=["GET"]),
     Route("/api/cleaner/profile", cleaner_update, methods=["PATCH"]),
     Route("/api/cleaner/reviews", cleaner_reviews, methods=["GET"]),
+    Route("/api/cleaner/reapply", reapply, methods=["POST"]),
     Route("/api/chats", conversations, methods=["GET"]),
     Route("/api/bookings/{id}/messages", list_messages, methods=["GET"]),
     Route("/api/bookings/{id}/messages", send_message, methods=["POST"]),

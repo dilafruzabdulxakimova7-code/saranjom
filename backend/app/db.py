@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from .config import settings
+from . import checklists
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -19,7 +20,7 @@ CREATE TABLE IF NOT EXISTS users (
     phone_norm     TEXT,
     password_hash  TEXT    NOT NULL,
     role           TEXT    NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'cleaner', 'admin')),
-    lang           TEXT    NOT NULL DEFAULT 'uz' CHECK (lang IN ('uz', 'ru')),
+    lang           TEXT    NOT NULL DEFAULT 'uz' CHECK (lang IN ('uz', 'ru', 'en')),
     is_active      INTEGER NOT NULL DEFAULT 1,
     block_reason   TEXT,
     email_verified INTEGER NOT NULL DEFAULT 0,
@@ -36,9 +37,53 @@ CREATE TABLE IF NOT EXISTS sessions (
     user_agent TEXT,
     created_at TEXT    NOT NULL DEFAULT (datetime('now')),
     last_seen  TEXT    NOT NULL DEFAULT (datetime('now')),
-    revoked_at TEXT
+    revoked_at TEXT,
+    expires_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS passkeys (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential_id TEXT    NOT NULL UNIQUE,
+    public_key    BLOB    NOT NULL,
+    sign_count    INTEGER NOT NULL DEFAULT 0,
+    name          TEXT    NOT NULL,
+    transports    TEXT    NOT NULL DEFAULT '[]',
+    backed_up     INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+    last_used_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_passkeys_user ON passkeys(user_id);
+
+CREATE TABLE IF NOT EXISTS webauthn_challenges (
+    id         TEXT    PRIMARY KEY,
+    purpose    TEXT    NOT NULL CHECK (purpose IN ('register', 'login')),
+    user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    challenge  BLOB    NOT NULL,
+    expires_at TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS booking_tasks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    task_key   TEXT    NOT NULL,
+    sort       INTEGER NOT NULL DEFAULT 0,
+    done_at    TEXT,
+    UNIQUE (booking_id, task_key)
+);
+
+CREATE TABLE IF NOT EXISTS booking_photos (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_id  INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+    kind        TEXT    NOT NULL CHECK (kind IN ('before', 'after')),
+    filename    TEXT    NOT NULL,
+    mime        TEXT    NOT NULL,
+    size        INTEGER NOT NULL,
+    uploader_id INTEGER NOT NULL REFERENCES users(id),
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_booking_photos_booking ON booking_photos(booking_id);
 
 CREATE TABLE IF NOT EXISTS codes (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,6 +102,7 @@ CREATE TABLE IF NOT EXISTS areas (
     slug      TEXT    NOT NULL UNIQUE,
     name_uz   TEXT    NOT NULL,
     name_ru   TEXT    NOT NULL,
+    name_en   TEXT    NOT NULL DEFAULT '',
     surcharge INTEGER NOT NULL DEFAULT 0 CHECK (surcharge >= 0),
     is_active INTEGER NOT NULL DEFAULT 1,
     sort      INTEGER NOT NULL DEFAULT 0
@@ -67,8 +113,10 @@ CREATE TABLE IF NOT EXISTS services (
     slug                 TEXT    NOT NULL UNIQUE,
     name_uz              TEXT    NOT NULL,
     name_ru              TEXT    NOT NULL,
+    name_en   TEXT    NOT NULL DEFAULT '',
     desc_uz              TEXT    NOT NULL DEFAULT '',
     desc_ru              TEXT    NOT NULL DEFAULT '',
+    desc_en              TEXT    NOT NULL DEFAULT '',
     icon                 TEXT    NOT NULL DEFAULT 'sparkle',
     base_price           INTEGER NOT NULL CHECK (base_price >= 0),
     price_per_room       INTEGER NOT NULL DEFAULT 0 CHECK (price_per_room >= 0),
@@ -85,6 +133,7 @@ CREATE TABLE IF NOT EXISTS extras (
     slug      TEXT    NOT NULL UNIQUE,
     name_uz   TEXT    NOT NULL,
     name_ru   TEXT    NOT NULL,
+    name_en   TEXT    NOT NULL DEFAULT '',
     price     INTEGER NOT NULL CHECK (price >= 0),
     minutes   INTEGER NOT NULL DEFAULT 30,
     is_active INTEGER NOT NULL DEFAULT 1,
@@ -119,6 +168,17 @@ CREATE TABLE IF NOT EXISTS cleaner_profiles (
     created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS cleaner_documents (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind       TEXT    NOT NULL CHECK (kind IN ('id_card', 'photo', 'reference')),
+    filename   TEXT    NOT NULL,
+    mime       TEXT    NOT NULL,
+    size       INTEGER NOT NULL CHECK (size > 0),
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, kind)
+);
+
 CREATE TABLE IF NOT EXISTS cleaner_areas (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     area_id INTEGER NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
@@ -133,8 +193,10 @@ CREATE TABLE IF NOT EXISTS bookings (
     area_id          INTEGER NOT NULL REFERENCES areas(id),
     service_name_uz  TEXT    NOT NULL,
     service_name_ru  TEXT    NOT NULL,
+    service_name_en  TEXT    NOT NULL DEFAULT '',
     area_name_uz     TEXT    NOT NULL,
     area_name_ru     TEXT    NOT NULL,
+    area_name_en     TEXT    NOT NULL DEFAULT '',
     addr_street      TEXT    NOT NULL,
     addr_apartment   TEXT,
     addr_notes       TEXT,
@@ -307,12 +369,31 @@ EXTRAS = [
     ("ironing", "Kiyim dazmollash (1 soat)", "Глажка (1 час)", 50000, 60),
     ("cabinets", "Oshxona shkaflari ichi", "Кухонные шкафы внутри", 60000, 45),
 ]
+# Inglizcha nomlar: boshlang'ich katalog uchun (eski bazada ham shu yerdan to'ldiriladi)
+AREAS_EN = {"yunusobod": "Yunusabad", "mirzo-ulugbek": "Mirzo Ulugbek", "mirobod": "Mirabad", "yakkasaroy": "Yakkasaray", "shayxontohur": "Shaykhantakhur",
+            "chilonzor": "Chilanzar", "olmazor": "Almazar", "uchtepa": "Uchtepa", "yashnobod": "Yashnabad", "sergeli": "Sergeli", "yangihayot": "Yangihayot",
+            "bektemir": "Bektemir"}
+SERVICES_EN = {
+    "standard": ("Regular cleaning", "Dusting, floors, kitchen and bathroom surfaces, taking out the rubbish."),
+    "deep": ("Deep cleaning", "Corners, skirting boards, behind furniture, heavy grease and limescale."),
+    "after-renovation": ("After renovation", "Building dust, paint and cement marks, removed with special products."),
+    "move-in-out": ("Move-in / move-out", "A full clean of an empty home, cupboards included."),
+    "office": ("Office cleaning", "Desks, floors, shared areas and toilets."),
+}
+EXTRAS_EN = {"oven": "Inside the oven", "fridge": "Inside the fridge", "windows": "Window washing", "balcony": "Balcony cleaning",
+             "ironing": "Ironing (1 hour)", "cabinets": "Inside kitchen cabinets"}
+
 DEFAULT_SETTINGS = {
     "booking": {"min_lead_hours": 3, "max_days_ahead": 60, "work_start": 8, "work_end": 20, "free_cancel_hours": 12},
     "contact": {"phone": "+998 90 000 00 00", "email": "hello@saranjom.uz", "telegram": "saranjom"},
     "commission": {"bps": 2000},
 }
 PUBLIC_SETTINGS = ("booking", "contact")
+
+# Eski bazaga (jumladan zaxiradan tiklanganiga) keyin qo'shilgan ustunlar
+_TEXT = "TEXT NOT NULL DEFAULT ''"
+ADDED_COLUMNS = (("sessions", "expires_at", "TEXT"), ("areas", "name_en", _TEXT), ("services", "name_en", _TEXT), ("services", "desc_en", _TEXT),
+                 ("extras", "name_en", _TEXT), ("bookings", "service_name_en", _TEXT), ("bookings", "area_name_en", _TEXT))
 
 
 def connect() -> sqlite3.Connection:
@@ -356,10 +437,52 @@ def get_setting(db, key: str) -> dict:
     return json.loads(r["value"]) if r else dict(DEFAULT_SETTINGS[key])
 
 
+def _allow_english(con: sqlite3.Connection) -> None:
+    """Eski bazada users.lang faqat uz/ru. SQLite CHECK'ni ALTER bilan o'zgartira olmaydi, jadvalni qayta qurish esa
+    bog'liq qatorlarni o'chirib yuborish xavfini tug'diradi. Shuning uchun faqat sxema matni almashtiriladi
+    (SQLite hujjatidagi usul): ma'lumotlarga tegilmaydi, xato bo'lsa tranzaksiya bekor qilinadi."""
+    old, new = "CHECK (lang IN ('uz', 'ru'))", "CHECK (lang IN ('uz', 'ru', 'en'))"
+    sql = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").fetchone()[0]
+    if old not in sql:
+        return
+    version = con.execute("PRAGMA schema_version").fetchone()[0]
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        con.execute("PRAGMA writable_schema = ON")
+        con.execute("UPDATE sqlite_master SET sql = ? WHERE type = 'table' AND name = 'users'", (sql.replace(old, new),))
+        con.execute(f"PRAGMA schema_version = {int(version) + 1}")
+        con.execute("PRAGMA writable_schema = OFF")
+        if con.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            raise RuntimeError("Baza sxemasini yangilab bo'lmadi")
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        con.execute("PRAGMA writable_schema = RESET")
+        raise
+
+
+def _english_names(con: sqlite3.Connection) -> None:
+    """Bo'sh inglizcha nomlarni to'ldiradi. Administrator o'zgartirgan yozuvga tegilmaydi (o'zbekcha nomi mos kelishi shart)."""
+    for slug, uz, *_ in AREAS:
+        con.execute("UPDATE areas SET name_en = ? WHERE slug = ? AND name_uz = ? AND name_en = ''", (AREAS_EN[slug], slug, uz))
+    for slug, uz, *_ in SERVICES:
+        name, desc = SERVICES_EN[slug]
+        con.execute("UPDATE services SET name_en = ?, desc_en = ? WHERE slug = ? AND name_uz = ? AND name_en = ''", (name, desc, slug, uz))
+    for slug, uz, *_ in EXTRAS:
+        con.execute("UPDATE extras SET name_en = ? WHERE slug = ? AND name_uz = ? AND name_en = ''", (EXTRAS_EN[slug], slug, uz))
+    for table, ref in (("services", "service"), ("areas", "area")):
+        con.execute(f"UPDATE bookings SET {ref}_name_en = (SELECT name_en FROM {table} WHERE {table}.id = bookings.{ref}_id) "
+                    f"WHERE {ref}_name_en = '' AND EXISTS (SELECT 1 FROM {table} WHERE {table}.id = bookings.{ref}_id AND name_en <> '')")
+
+
 def init_db() -> None:
     con = connect()
     try:
         con.executescript(SCHEMA)
+        for table, column, kind in ADDED_COLUMNS:
+            if column not in [r[1] for r in con.execute(f"PRAGMA table_info({table})").fetchall()]:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+        _allow_english(con)
         n = con.execute("SELECT COUNT(*) FROM areas").fetchone()[0]
         if n == 0:
             for i, (slug, uz, ru, sur) in enumerate(AREAS, 1):
@@ -370,6 +493,8 @@ def init_db() -> None:
                             (*s, i))
             for i, e in enumerate(EXTRAS, 1):
                 con.execute("INSERT INTO extras (slug, name_uz, name_ru, price, minutes, sort) VALUES (?, ?, ?, ?, ?, ?)", (*e, i))
+        _english_names(con)
+        checklists.backfill(con)
         for k, v in DEFAULT_SETTINGS.items():
             con.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, json.dumps(v)))
     finally:

@@ -1,0 +1,10 @@
+# Konteynerga faqat kod tushsin: lokal muhit, baza va maxfiy fayllar kirmaydi
+**/.venv
+**/__pycache__
+**/.pytest_cache
+.git
+.env
+data/
+backups/
+_nusxa_*
+node_modules

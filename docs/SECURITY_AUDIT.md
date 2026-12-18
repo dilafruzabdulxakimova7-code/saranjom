@@ -1,0 +1,96 @@
+# Xavfsizlik auditi — SARANJOM
+
+Sana: 2026-12-16. Tekshirilgan asos: `5ce77ef` commit, branch `redesign/saranjom-2-ui`.
+Hamma sinov lokal kompyuterda, vaqtinchalik bazada o‘tkazilgan. **Jonli sayt, Supabase va Render'ga hech qanday so‘rov yuborilmagan.**
+
+Belgilar: **Tasdiqlangan** — sinab ko‘rilgan. **Koddan ko‘rilgan** — o‘qib aniqlangan, sinalmagan.
+
+## Egasi bajarishi kerak (kod push qilinmaguncha jonli sayt eski holatda)
+
+1. Supabase → Storage → `saranjom-data` → `db/app.db` ni yuklab, zaxira qilib qo‘ying.
+2. Render → Environment: `SEED_DEMO=0`, `DEMO_MODE=0`, `ADMIN_EMAILS` = o‘z emailingiz, `ADMIN_PASSWORD` = uzun shaxsiy parol.
+3. Shu hisob bilan kirib, `@saranjom.uz` demo hisoblarining hammasini bloklang; foydalanuvchilar ro‘yxati va jurnalda begona amal yo‘qligini tekshiring.
+4. Gmail Apps Script ishlatilsa: u yerdagi `TOKEN` repodagi namunaviy matn emasligiga ishonch hosil qiling.
+
+## Tuzatilgan
+
+| # | Daraja | Muammo | Dalil | Tuzatish | Test (`backend/tests/test_security.py`) |
+|---|---|---|---|---|---|
+| S-01 | Kritik | `render.yaml` bilan joylangan saytda README'dagi parol orqali admin bo‘lib kirish mumkin edi | Tasdiqlangan: login 200, `/api/admin/users` 200 | Productionda ochiq parolli demo hisoblar bloklanadi; demo ma’lumot faqat shaxsiy `SEED_PASSWORD` bilan; demo tugmalari faqat lokalda; `SEED_DEMO=0` | `test_production_*`, `test_demo_data_needs_a_private_password_in_production` |
+| S-02 | Kritik | Zaxirani tiklash xato bersa (tarmoq yoki HTTP 400), yangi demo baza yagona zaxira ustiga yozilardi | Tasdiqlangan: zaxira almashgan | Tiklab bo‘lmasa server ishga tushmaydi; tiklash muvaffaqiyatli bo‘lmaguncha yuklash yo‘q; fayl SQLite ekanligi tekshiriladi | `test_failed_restore_*`, `test_a_damaged_download_is_not_accepted` |
+| S-03 | Yuqori | Telefonni boshqacha yozib, parolni cheksiz taxmin qilish mumkin edi | Tasdiqlangan: 25 urinishda 0 ta blok | Chegara akkaunt bo‘yicha | `test_phone_formatting_does_not_reset_the_per_account_limit` |
+| S-04 | O‘rta | “Parolni unutdim” javobidan email ro‘yxatda bor-yo‘qligini bilish mumkin edi | Tasdiqlangan (test) | Javob bir xil; xat javobdan keyin, alohida oqimda yuboriladi | `test_forgot_answers_the_same_*`, `test_reset_email_is_sent_off_the_event_loop` |
+| S-05 | O‘rta | Roli o‘zgartirilgan tozalovchi ommaviy ro‘yxatda qolar va taklif olardi | Tasdiqlangan (test) | So‘rovlarga `role='cleaner'` sharti | `test_a_demoted_cleaner_disappears_*` |
+| S-06 | O‘rta | `.env.example` dan nusxa olinsa izoh matni qiymatga (jumladan `SECRET_KEY`) aylanardi | Tasdiqlangan (test) | Izohlar to‘g‘ri ajratiladi | `test_env_example_comments_do_not_become_values` |
+| S-07 | O‘rta | `Dockerfile` da `APP_ENV` yo‘q: boshqa hostingda dev rejim ishlab, tiklash kodi javobda qaytardi | Koddan ko‘rilgan | Image standart holatda `APP_ENV=production`; `.dockerignore` qo‘shildi | yo‘q (konfiguratsiya; image yig‘ilmagan) |
+| S-08 | Past | Tozalovchining shikoyati bo‘yicha xabar mijoz sahifasiga olib borardi | Tasdiqlangan (test) | Havola rolga qarab | `test_cleaner_is_told_about_their_complaint_*` |
+| S-09 | O‘rta | Bekor qilingan buyurtmada tozalovchi mijoz telefoni va manzilini ko‘rishda davom etardi | Tasdiqlangan (test) | Bekor bo‘lgach tozalovchidan manzil, izoh va telefon yashiriladi; mijozdan tozalovchi telefoni yashiriladi | `test_documents.py::test_cancelled_booking_hides_contacts_*` |
+| S-10 | Past | “Tasdiqlash” har bosilganda xabar va hodisa qayta yaratilardi | Tasdiqlangan: 3 bosish = 3 xabar | Faqat birinchi tasdiqlash yozadi | `test_documents.py::test_confirming_twice_notifies_once` |
+| S-11 | Past | Rad etilgan arizachi qayta topshira olmasdi | Tasdiqlangan | `POST /api/cleaner/reapply` | `test_documents.py::test_rejected_applicant_can_apply_again` |
+| S-12 | O‘rta | Email tasdiqlanmasdan akkaunt ochilardi va Supabase Auth'da “tasdiqlangan” bo‘lib yozilardi | Tasdiqlangan | Email sozlangan bo‘lsa 6 xonali kod (10 daqiqa, 5 urinish, bir martalik); Supabase'ga haqiqiy holat yoziladi | `test_auth.py` |
+| S-13 | Past | Mashhur parollar (`Password1`, `Qwerty123`) va email nomidan yasalgan parollar qabul qilinardi | Tasdiqlangan (test) | Ro‘yxatdan o‘tish, tiklash va almashtirishda rad etiladi | `test_auth.py::test_well_known_passwords_*` |
+| S-14 | Past | Muddati o‘tgan sessiyalar ro‘yxatda turardi; umumiy qurilmada kirish 7 kun saqlanardi | Tasdiqlangan | Sessiyaga muddat yozildi; “Meni eslab qol” o‘chirilsa 12 soat va brauzer yopilganda o‘chadi | `test_auth.py` |
+| S-15 | O‘rta | Ochiq sessiya bilan joriy parolni cheksiz taxmin qilish mumkin edi (parol almashtirish, akkaunt o‘chirish) | Tasdiqlangan (test) | 15 daqiqada 20 urinish | `test_auth.py::test_guessing_the_current_password_is_limited` |
+
+Yon ta’sirlar: (1) Supabase ishlamay qolsa sayt endi bo‘sh baza bilan emas, **umuman ochilmaydi**. (2) Email yuborilmasa foydalanuvchiga buni aytmaymiz, faqat logda ko‘rinadi.
+| S-16 | Past | `.webp` rasmlar `application/octet-stream` bilan, gzip’da berilardi (Docker’ning minimal tasvirida `/etc/mime.types` yo‘q) | Tasdiqlangan (test) | MIME turlari kodda e’lon qilindi; rasm siqilmaydi, kun bo‘yi keshlanadi, kod esa har safar tekshiriladi | `test_pwa.py::test_images_have_the_right_type_*` |
+
+## Ochiq (hali tuzatilmagan)
+
+| # | Daraja | Muammo | Dalil | Reja |
+|---|---|---|---|---|
+| O-01 | O‘rta | IP bo‘yicha cheklovlarni `X-Forwarded-For` sarlavhasini o‘zgartirib aylanib o‘tish mumkin (ro‘yxatdan o‘tish, aloqa formasi). Parol taxminiga qarshi akkaunt cheklovi ishlaydi | Lokal tasdiqlangan; Render proksi zanjiri aniqlanmagan | Xavfsizlik bosqichi |
+| O-02 | O‘rta | Email sozlanmagan hostingda yoki `REQUIRE_EMAIL_CODE=0` bo‘lsa, email tasdiqlanmasdan ro‘yxatdan o‘tiladi | Koddan ko‘rilgan | Email relay sozlanishi kerak (egasi) |
+| O-03 | Past | O‘chirilgan akkauntlarning Supabase Auth yozuvi qoladi (`usersync.py`) | Koddan ko‘rilgan | Keyingi ish |
+| O-05 | Past | SQLite so‘rovlari asosiy oqimda bajariladi (parol xeshi endi alohida oqimda) | Koddan ko‘rilgan | Performance bosqichi |
+| O-06 | Past | 20 ta noto‘g‘ri urinish bilan begona akkauntni 15 daqiqaga bloklab qo‘yish mumkin (passkey bilan kirish bunga bog‘liq emas) | Tasdiqlangan | Passkey yumshatdi |
+| O-07 | Past | Muvaffaqiyatli kirish IP hisoblagichini nollaydi (`routes/auth.py:99`) | Koddan ko‘rilgan | O-01 bilan birga |
+| O-11 | Past | Sinov karta to‘lovi hostingda yoqiq (`DEMO_MODE=1`) | Koddan ko‘rilgan | Haqiqiy mijozlar kelganda `0` — egasining qarori |
+
+## Yangi funksiya: hujjat yuklash (4-bosqich)
+
+| Xavf | Himoya |
+|---|---|
+| Zararli fayl (HTML, skript) | Tur fayl mazmunidan aniqlanadi: faqat JPG, PNG, WEBP, PDF; `nosniff`; fayl nomi tasodifiy |
+| Begona hujjatni ko‘rish | Faqat egasi va administrator; boshqalarga 404; admin ko‘rgani jurnalga yoziladi |
+| Katta fayl | 8 MB; 64 KB dan katta so‘rov faqat shu yo‘lda; soatiga 30 ta yuklash |
+| Saqlash | Supabase yoqilgan bo‘lsa yopiq bucket'da; yuklanmasa “saqlandi” deyilmaydi |
+| O‘chirish | Egasi o‘chira oladi; akkaunt o‘chirilsa fayllar va “o‘zim haqimda” matni ham o‘chadi |
+
+Cheklov: fayl ichidagi zararli kod (masalan PDF skripti) skaner bilan tekshirilmaydi; rasm serverda qayta kodlanmaydi. Jonli Supabase Storage bilan sinalmagan (testda soxta javoblar).
+
+## Passkey (WebAuthn / FIDO2, 6-bosqich)
+
+| Nima | Qanday |
+|---|---|
+| Biometriya | Qurilmada tekshiriladi; serverga faqat ochiq kalit va imzo keladi |
+| Tekshiruv | `webauthn` kutubxonasi: sayt manzili, RP ID, bir martalik challenge (5 daqiqa), imzo, hisoblagich, biometriya/PIN majburiy |
+| Qo‘shish | Joriy parol talab qilinadi; 10 tagacha |
+| O‘chirish | Profilda; parol email orqali tiklansa yoki akkaunt o‘chirilsa hammasi o‘chadi |
+| Parol | Zaxira yo‘l sifatida qoladi |
+
+Qoldiq xavf: passkey `PUBLIC_URL` manziliga bog‘lanadi — domen almashsa foydalanuvchilar qayta qo‘shishi kerak. Haqiqiy telefon (Face ID, Android barmoq izi) va Windows Hello bilan **sinalmagan**, Chromium virtual autentifikatori bilan sinalgan.
+
+## Yangi funksiyalar xavfsizligi (7–10-bosqichlar)
+
+| Funksiya | Xavf | Chora | Tekshiruv |
+|---|---|---|---|
+| Oldin/keyin suratlari | Begona odamning uy suratini ko‘rish | `GET /api/booking-photos/{id}` faqat buyurtma mijozi, biriktirilgan tozalovchi va administratorga; qolganlarga 404; `Cache-Control: private, no-store` | `test_progress.py::test_strangers_cannot_open_or_change_photos` |
+| Surat yuklash | Zararli fayl, cheksiz yuklash | Tur fayl mazmunidan aniqlanadi (faqat JPEG/PNG/WEBP; PDF ham emas), nomi tasodifiy, hajm `MAX_IMAGE_MB`, bir turda 6 ta, soatiga 30 ta yuklash, faqat qabul qilingan/bajarilayotgan ishga | `test_only_images_within_limits_*` |
+| Suratlar va hisobni o‘chirish | Mijoz uyining suratlari qolib ketishi | Mijoz akkauntini o‘chirsa, buyurtmalaridagi suratlar fayli va yozuvi ham o‘chadi (Supabase’da ham) | `test_deleting_the_customer_account_erases_photos_*` |
+| Tozalash ro‘yxati | Boshqa tozalovchi yoki mijoz belgilashi | Faqat biriktirilgan tozalovchi, faqat ish boshlangandan keyin; noma’lum band 404 | `test_only_the_assigned_cleaner_ticks_items_*` |
+| Tahlil sahifasi | Moliyaviy ma’lumot oshkor bo‘lishi | `/api/admin/analytics` faqat admin (401/403 testda); davr faqat 7/30/90 | `test_analytics.py::test_only_admin_sees_analytics` |
+| Jadval va daromad | Boshqa tozalovchi ma’lumoti | Faqat o‘zining ishlari; mijoz va anonim rad etiladi; sana tekshiriladi | `test_cleaner_pages.py` |
+| Ctrl+K paneli | Foydalanuvchi qidirishda ma’lumot oqishi | Mavjud `/api/admin/users` ishlatiladi (faqat admin); boshqa rollar uchun faqat sahifa havolalari. Panel matnni `html` shabloni orqali ekranlaydi (XSS) | `palette_e2e` (brauzer) |
+| PWA keshi | Shaxsiy ma’lumot qurilmada qolishi | Service worker `/api/*` ga tegmaydi, `no-store` javoblar keshlanmaydi; keshda faqat statik kod va rasmlar | `test_pwa.py` + brauzer tekshiruvi |
+| Passkey tugmasi va profil kartasi | Soxta funksiya | Haqiqiy WebAuthn oqimi (6-bosqich); brauzer qo‘llamasa tugma ko‘rsatilmaydi | `test_passkeys.py`, `passkey_e2e` |
+
+**Eslatma:** yuqoridagi barcha tekshiruvlar lokal serverda, test ma’lumotlari bilan bajarilgan. Jonli saytdagi Supabase Storage bilan surat yuklash (hujjatlar bilan bir xil yo‘l) **sinalmagan**.
+
+## Yaxshi ishlayotgan joylar
+
+scrypt parol xeshi; httpOnly + SameSite cookie; sessiyani serverda bekor qilish; rol har so‘rovda bazadan olinadi; CSRF sarlavhasi; qat’iy CSP; narx faqat serverda; manzil faqat buyurtmani olgan tozalovchiga; HTML shablon avtomatik escape qiladi; `users_view` da RLS yoqilgan.
+
+## Tekshirilmagan
+
+Jonli Render/Supabase sozlamalari; Docker image yig‘ilishi; bog‘liqliklar CVE skaneri; yuklama sinovi; Gmail relay'ning joylangan nusxasi.

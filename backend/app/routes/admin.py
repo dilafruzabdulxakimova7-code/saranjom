@@ -1,12 +1,16 @@
 """Administrator: panel, foydalanuvchilar, arizalar, katalog, sozlamalar, sharhlar, shikoyatlar, to'lovlar, audit."""
+import csv
+import io
 import json
 import sqlite3
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
+from starlette.responses import Response
 from starlette.routing import Route
 
+from .. import analytics
 from ..db import get_db, get_setting, one, rows
 from ..i18n import tr
 from ..schemas import (AreaIn, BlockIn, ComplaintResolveIn, ExtraIn, HideIn, RejectIn, RoleIn, ServiceIn, SettingsIn)
@@ -29,7 +33,7 @@ async def dashboard(request: Request):
             FROM bookings""", (now.strftime("%Y-%m-%d"),)))
         totals = {k: (v or 0) for k, v in t.items()}
         totals["customers"] = db.execute("SELECT COUNT(*) FROM users WHERE role = 'customer' AND deleted_at IS NULL").fetchone()[0]
-        totals["cleaners"] = db.execute("SELECT COUNT(*) FROM cleaner_profiles cp JOIN users u ON u.id = cp.user_id WHERE cp.status = 'approved' AND u.is_active = 1").fetchone()[0]
+        totals["cleaners"] = db.execute("SELECT COUNT(*) FROM cleaner_profiles cp JOIN users u ON u.id = cp.user_id WHERE cp.status = 'approved' AND u.role = 'cleaner' AND u.is_active = 1").fetchone()[0]
         totals["applications"] = db.execute("SELECT COUNT(*) FROM cleaner_profiles WHERE status = 'pending'").fetchone()[0]
         totals["open_complaints"] = db.execute("SELECT COUNT(*) FROM complaints WHERE status IN ('open', 'in_review')").fetchone()[0]
         # Diqqat talab qiladi: boshlanishiga 6 soatdan kam qolgan, hali tozalovchisiz buyurtmalar
@@ -45,11 +49,25 @@ async def dashboard(request: Request):
             d = (now - timedelta(days=13 - i)).strftime("%Y-%m-%d")
             r = daily_map.get(d)
             daily.append({"key": d, "count": r["n"] if r else 0, "total": r["total"] if r else 0})
-        by_service = rows(db.execute("SELECT service_name_uz AS name_uz, service_name_ru AS name_ru, COUNT(*) AS count, COALESCE(SUM(price_total), 0) AS total "
+        recent = rows(db.execute("SELECT e.type, e.created_at, e.booking_id, b.service_name_uz, b.service_name_ru, b.service_name_en FROM booking_events e "
+                                 "JOIN bookings b ON b.id = e.booking_id ORDER BY e.id DESC LIMIT 8"))
+        by_service = rows(db.execute("SELECT service_name_uz AS name_uz, service_name_ru AS name_ru, MAX(service_name_en) AS name_en, COUNT(*) AS count, COALESCE(SUM(price_total), 0) AS total "
                                      "FROM bookings WHERE status != 'cancelled' GROUP BY service_id ORDER BY count DESC LIMIT 8"))
-        by_area = rows(db.execute("SELECT area_name_uz AS name_uz, area_name_ru AS name_ru, COUNT(*) AS count, COALESCE(SUM(price_total), 0) AS total "
+        by_area = rows(db.execute("SELECT area_name_uz AS name_uz, area_name_ru AS name_ru, MAX(area_name_en) AS name_en, COUNT(*) AS count, COALESCE(SUM(price_total), 0) AS total "
                                   "FROM bookings WHERE status != 'cancelled' GROUP BY area_id ORDER BY count DESC LIMIT 8"))
-    return ok({"totals": totals, "rating": rating, "daily": daily, "by_service": by_service, "by_area": by_area})
+    return ok({"totals": totals, "rating": rating, "daily": daily, "by_service": by_service, "by_area": by_area, "recent": recent,
+               "attention": totals["unstaffed_soon"] + totals["applications"] + totals["open_complaints"] + totals["messages"]})
+
+
+@admin_only
+async def analytics_view(request: Request):
+    try:
+        days = int(request.query_params.get("days", "30"))
+        with get_db() as db:
+            data = analytics.build(db, days, now_local().date())
+    except ValueError:
+        raise HTTPException(422, tr("Qiymat noto'g'ri"))
+    return ok(data)
 
 
 @admin_only
@@ -75,7 +93,7 @@ async def user_detail(request: Request):
         u = one(db.execute("SELECT id, full_name, email, phone, role, lang, is_active, block_reason, is_demo, created_at FROM users WHERE id = ? AND deleted_at IS NULL", (path_int(request),)))
         if not u:
             raise HTTPException(404, tr("Foydalanuvchi topilmadi"))
-        u["bookings"] = rows(db.execute("SELECT id, status, service_name_uz, service_name_ru, scheduled_at, price_total FROM bookings "
+        u["bookings"] = rows(db.execute("SELECT id, status, service_name_uz, service_name_ru, service_name_en, scheduled_at, price_total FROM bookings "
                                         "WHERE customer_id = ? OR cleaner_id = ? ORDER BY id DESC LIMIT 20", (u["id"], u["id"])))
         u["complaints"] = db.execute("SELECT COUNT(*) FROM complaints WHERE against_id = ? OR author_id = ?", (u["id"], u["id"])).fetchone()[0]
         if u["role"] == "cleaner":
@@ -148,6 +166,7 @@ async def cleaners(request: Request):
             FROM cleaner_profiles cp JOIN users u ON u.id = cp.user_id WHERE u.deleted_at IS NULL AND {where} ORDER BY cp.status = 'pending' DESC, u.id DESC LIMIT 200""", params))
         for it in items:
             it["areas"] = [r["area_id"] for r in db.execute("SELECT area_id FROM cleaner_areas WHERE user_id = ?", (it["id"],)).fetchall()]
+            it["documents"] = rows(db.execute("SELECT id, kind FROM cleaner_documents WHERE user_id = ? ORDER BY id", (it["id"],)))
     return ok({"items": items})
 
 
@@ -211,11 +230,11 @@ def _crud(table: str, model, cols: tuple[str, ...], label: str):
     return list_, create, update
 
 
-SERVICE_COLS = ("slug", "name_uz", "name_ru", "desc_uz", "desc_ru", "icon", "base_price", "price_per_room", "price_per_bathroom",
+SERVICE_COLS = ("slug", "name_uz", "name_ru", "name_en", "desc_uz", "desc_ru", "desc_en", "icon", "base_price", "price_per_room", "price_per_bathroom",
                 "base_minutes", "minutes_per_room", "minutes_per_bathroom", "is_active")
 svc_list, svc_create, svc_update = _crud("services", ServiceIn, SERVICE_COLS, "service")
-ext_list, ext_create, ext_update = _crud("extras", ExtraIn, ("slug", "name_uz", "name_ru", "price", "minutes", "is_active"), "extra")
-area_list, area_create, area_update = _crud("areas", AreaIn, ("slug", "name_uz", "name_ru", "surcharge", "is_active"), "area")
+ext_list, ext_create, ext_update = _crud("extras", ExtraIn, ("slug", "name_uz", "name_ru", "name_en", "price", "minutes", "is_active"), "extra")
+area_list, area_create, area_update = _crud("areas", AreaIn, ("slug", "name_uz", "name_ru", "name_en", "surcharge", "is_active"), "area")
 
 
 @admin_only
@@ -290,7 +309,9 @@ async def resolve_complaint(request: Request):
             raise HTTPException(404, tr("Topilmadi"))
         db.execute("UPDATE complaints SET status = ?, resolution = ?, resolved_at = CASE WHEN ? IN ('resolved', 'rejected') THEN datetime('now') END WHERE id = ?",
                    (data.status, data.resolution, data.status, cid))
-        notify(db, c["author_id"], "complaint_update", f"/#/customer/bookings/{c['booking_id']}", number=c["booking_id"], status=data.status)
+        author = db.execute("SELECT role FROM users WHERE id = ?", (c["author_id"],)).fetchone()
+        base = "/#/cleaner/jobs" if author and author["role"] == "cleaner" else "/#/customer/bookings"
+        notify(db, c["author_id"], "complaint_update", f"{base}/{c['booking_id']}", number=c["booking_id"], status=data.status)
         audit(db, request, "complaint_updated", "complaint", cid, status=data.status)
     return ok()
 
@@ -325,8 +346,45 @@ async def handle_message(request: Request):
     return ok()
 
 
+# ---------------- Hisobot ----------------
+REPORT_COLUMNS = ("id", "scheduled_at", "status", "service", "area", "customer", "cleaner", "price_total", "commission", "cleaner_payout", "payment_method", "payment_status")
+
+
+def _cell(value) -> str:
+    """Excel/Sheets formula sifatida bajarmasligi uchun xavfli belgi bilan boshlangan matn ' bilan yoziladi."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+@admin_only
+async def bookings_report(request: Request):
+    where, params = ["1 = 1"], []
+    for name, op, suffix in (("from", ">=", " 00:00"), ("to", "<=", " 23:59")):
+        value = q_str(request, name, 10)
+        if value:
+            try:
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError:
+                raise HTTPException(422, tr("Sana noto'g'ri"))
+            where.append(f"b.scheduled_at {op} ?"); params.append(value + suffix)
+    with get_db() as db:
+        items = db.execute(f"""SELECT b.id, b.scheduled_at, b.status, b.service_name_uz AS service, b.area_name_uz AS area, cu.full_name AS customer,
+            cl.full_name AS cleaner, b.price_total, b.commission, b.cleaner_payout, b.payment_method, b.payment_status
+            FROM bookings b JOIN users cu ON cu.id = b.customer_id LEFT JOIN users cl ON cl.id = b.cleaner_id
+            WHERE {' AND '.join(where)} ORDER BY b.scheduled_at DESC LIMIT 10000""", params).fetchall()
+        audit(db, request, "report_downloaded", "report", None, rows=len(items))
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(REPORT_COLUMNS)
+    writer.writerows([_cell(r[c]) for c in REPORT_COLUMNS] for r in items)
+    name = f"saranjom-buyurtmalar-{now_local():%Y-%m-%d}.csv"
+    return Response(out.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8", headers={"content-disposition": f'attachment; filename="{name}"'})
+
+
 routes = [
+    Route("/api/admin/reports/bookings.csv", bookings_report, methods=["GET"]),
     Route("/api/admin/dashboard", dashboard, methods=["GET"]),
+    Route("/api/admin/analytics", analytics_view, methods=["GET"]),
     Route("/api/admin/users", users, methods=["GET"]),
     Route("/api/admin/users/{id}", user_detail, methods=["GET"]),
     Route("/api/admin/users/{id}/block", block_user, methods=["POST"]),

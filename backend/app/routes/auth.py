@@ -3,19 +3,22 @@ import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from .. import channels
+from .. import documents
 from ..config import settings
 from ..db import get_db, one, rows
 from ..i18n import tr
 from ..schemas import (DeleteAccountIn, ForgotIn, LoginIn, PasswordIn, ProfileIn, RegisterIn, ResetIn)
-from ..security import (account_limiter, burn_time, clear_auth_cookie, client_ip, code_limiter, create_session, current_user_or_none,
+from ..security import (account_limiter, burn_time, check_password, clear_auth_cookie, client_ip, code_limiter, create_session, current_user_or_none,
                         forgot_limiter, hash_code, hash_password, login_limiter, new_code, normalize_phone, password_problem,
-                        register_limiter, require, revoke_user_sessions, set_auth_cookie, verify_password)
+                        register_limiter, require, resend_limiter, revoke_user_sessions, set_auth_cookie, verify_password)
 from ..utils import audit, notify_admins, ok, parse_body, path_int
 
 BAD_LOGIN = "Email/telefon yoki parol noto'g'ri"
@@ -34,10 +37,10 @@ def _public_user(db, user: dict) -> dict:
     return out
 
 
-def _login_response(db, user: dict, request: Request, status: int = 200) -> JSONResponse:
-    token = create_session(db, user["id"], user["role"], request)
+def _login_response(db, user: dict, request: Request, status: int = 200, remember: bool = True) -> JSONResponse:
+    token = create_session(db, user["id"], user["role"], request, hours=None if remember else settings.SHORT_SESSION_HOURS)
     resp = JSONResponse({"user": _public_user(db, user)}, status_code=status)
-    set_auth_cookie(resp, token)
+    set_auth_cookie(resp, token, persistent=remember)
     resp.set_cookie("lang", user["lang"], max_age=365 * 86400, samesite="lax", path="/")
     return resp
 
@@ -45,20 +48,69 @@ def _login_response(db, user: dict, request: Request, status: int = 200) -> JSON
 FIELDS = "id, full_name, email, phone, role, lang, is_active, email_verified, is_demo, created_at"
 
 
+# ---------------- Email kodlari ----------------
+def _issue_code(db, purpose: str, target: str) -> str:
+    """Yangi kod yozadi (bazada faqat xeshi), eskilarini bekor qiladi."""
+    code = new_code()
+    db.execute("UPDATE codes SET used_at = datetime('now') WHERE purpose = ? AND target = ? AND used_at IS NULL", (purpose, target))
+    expires = (datetime.now(timezone.utc) + timedelta(minutes=settings.CODE_TTL_MIN)).strftime("%Y-%m-%d %H:%M:%S")
+    db.execute("INSERT INTO codes (purpose, target, code_hash, expires_at) VALUES (?, ?, ?, ?)", (purpose, target, hash_code(code, purpose, target), expires))
+    return code
+
+
+def _check_code(db, purpose: str, target: str, code: str) -> int:
+    """To'g'ri kodning id'sini qaytaradi. Tranzaksiya boshida chaqiriladi: noto'g'ri urinish hisobda qolishi kerak."""
+    bad = HTTPException(400, tr("Kod noto'g'ri yoki muddati o'tgan"))
+    c = one(db.execute("SELECT * FROM codes WHERE purpose = ? AND target = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1", (purpose, target)))
+    if not c:
+        raise bad
+    db.execute("UPDATE codes SET attempts = attempts + 1 WHERE id = ?", (c["id"],))
+    expired = c["expires_at"] < datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    if expired or c["attempts"] >= settings.CODE_MAX_ATTEMPTS or c["code_hash"] != hash_code(code, purpose, target):
+        db.execute("COMMIT"); db.execute("BEGIN IMMEDIATE")
+        raise bad
+    return c["id"]
+
+
+def _send_signup_code(data: RegisterIn, phone_norm: str | None) -> JSONResponse:
+    if not settings.email_enabled and not settings.DEV_CODES:
+        raise HTTPException(503, tr("Email yuborish sozlanmagan. Administrator bilan bog'laning"))
+    with get_db(immediate=True) as db:
+        # Band email/telefonga kod yuborilmaydi
+        if db.execute("SELECT 1 FROM users WHERE email = ?", (data.email,)).fetchone():
+            raise HTTPException(409, tr("Bu email bilan akkaunt mavjud"))
+        if phone_norm and db.execute("SELECT 1 FROM users WHERE phone_norm = ? AND deleted_at IS NULL", (phone_norm,)).fetchone():
+            raise HTTPException(409, tr("Bu telefon raqami bilan akkaunt mavjud"))
+        if not resend_limiter.hit(f"signup:{data.email}"):
+            raise HTTPException(429, tr("Yangi kodni {n} soniyadan keyin so'rang", n=settings.CODE_RESEND_SEC))
+        code = _issue_code(db, "signup", data.email)
+    result = {"verify": True, "sent": settings.email_enabled}
+    if settings.email_enabled:
+        return JSONResponse(result, status_code=202, background=BackgroundTask(channels.send_signup_code, data.email, code, data.lang))
+    result["dev_code"] = code      # faqat dev/demo: email sozlanmagan
+    return ok(result, 202)
+
+
 async def register(request: Request):
     if not register_limiter.hit(client_ip(request)):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     data = await parse_body(request, RegisterIn)
-    problem = password_problem(data.password)
+    problem = password_problem(data.password, data.email)
     if problem:
         raise HTTPException(422, problem)
     phone_norm = normalize_phone(data.phone) if data.phone else None
     if data.phone and not phone_norm:
         raise HTTPException(422, tr("Telefon raqami noto'g'ri. Namuna: +998 90 123 45 67"))
+    verify = settings.email_code_required
+    if verify and not data.code:
+        return _send_signup_code(data, phone_norm)
+    password_hash = await run_in_threadpool(hash_password, data.password)      # tranzaksiyadan tashqarida: baza bloklanmaydi
     try:
         with get_db(immediate=True) as db:
-            cur = db.execute("INSERT INTO users (full_name, email, phone, phone_norm, password_hash, role, lang) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                             (data.full_name, data.email, data.phone, phone_norm, hash_password(data.password), data.role, data.lang))
+            if verify:
+                db.execute("UPDATE codes SET used_at = datetime('now') WHERE id = ?", (_check_code(db, "signup", data.email, data.code),))
+            cur = db.execute("INSERT INTO users (full_name, email, phone, phone_norm, password_hash, role, lang, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                             (data.full_name, data.email, data.phone, phone_norm, password_hash, data.role, data.lang, int(verify)))
             uid = cur.lastrowid
             if data.role == "cleaner":
                 db.execute("INSERT INTO cleaner_profiles (user_id) VALUES (?)", (uid,))
@@ -78,25 +130,28 @@ async def login(request: Request):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     data = await parse_body(request, LoginIn)
     ident = data.login.strip().lower()
-    if not account_limiter.hit(ident):
-        raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     phone = normalize_phone(data.login) if "@" not in data.login else None
     with get_db() as db:
         if "@" in data.login:
             row = one(db.execute("SELECT * FROM users WHERE email = ? AND deleted_at IS NULL", (ident,)))
         else:
             row = one(db.execute("SELECT * FROM users WHERE phone_norm = ? AND deleted_at IS NULL", (phone,))) if phone else None
-        if not row:
-            burn_time()
-            raise HTTPException(401, tr(BAD_LOGIN))
-        if not verify_password(data.password, row["password_hash"]):
-            raise HTTPException(401, tr(BAD_LOGIN))
-        if not row["is_active"]:
-            raise HTTPException(403, tr("Akkaunt bloklangan. Administrator bilan bog'laning"))
-        login_limiter.reset(ip)
-        account_limiter.reset(ident)
-        user = {k: row[k] for k in FIELDS.replace(" ", "").split(",")}
-        return _login_response(db, user, request)
+        # Chegara akkaunt bo'yicha: telefonni boshqacha yozish yoki email↔telefon almashtirish yangi urinish bermaydi
+    key = f"u{row['id']}" if row else (phone or ident)
+    if not account_limiter.hit(key):
+        raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
+    if not row:
+        await run_in_threadpool(burn_time)
+        raise HTTPException(401, tr(BAD_LOGIN))
+    if not await run_in_threadpool(verify_password, data.password, row["password_hash"]):
+        raise HTTPException(401, tr(BAD_LOGIN))
+    if not row["is_active"]:
+        raise HTTPException(403, tr("Akkaunt bloklangan. Administrator bilan bog'laning"))
+    login_limiter.reset(ip)
+    account_limiter.reset(key)
+    user = {k: row[k] for k in FIELDS.replace(" ", "").split(",")}
+    with get_db() as db:
+        return _login_response(db, user, request, remember=data.remember)
 
 
 async def logout(request: Request):
@@ -156,11 +211,9 @@ async def update_profile(request: Request):
 async def change_password(request: Request):
     user = request.state.user
     data = await parse_body(request, PasswordIn)
+    await check_password(user["id"], data.current)
     with get_db() as db:
-        row = one(db.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)))
-        if not verify_password(data.current, row["password_hash"]):
-            raise HTTPException(403, tr("Joriy parol noto'g'ri"))
-        problem = password_problem(data.new)
+        problem = password_problem(data.new, user["email"])
         if problem:
             raise HTTPException(422, problem)
         db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(data.new), user["id"]))
@@ -173,7 +226,8 @@ async def list_sessions(request: Request):
     user = request.state.user
     with get_db() as db:
         items = rows(db.execute("SELECT id, ip, user_agent, created_at, last_seen FROM sessions WHERE user_id = ? AND revoked_at IS NULL "
-                                "ORDER BY last_seen DESC", (user["id"],)))
+                                "AND COALESCE(expires_at, datetime(created_at, ?)) > datetime('now') ORDER BY last_seen DESC",
+                                (user["id"], f"+{settings.TOKEN_TTL_HOURS} hours")))
     for s in items:
         s["current"] = s["id"] == user["session_id"]
         s["id"] = s["id"][:16]
@@ -201,29 +255,25 @@ async def logout_all(request: Request):
 
 
 async def forgot(request: Request):
-    """Javob akkaunt bor-yo'qligidan qat'i nazar bir xil."""
+    """Javob (va javob vaqti) akkaunt bor-yo'qligidan qat'i nazar bir xil."""
     if not forgot_limiter.hit(client_ip(request)):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     data = await parse_body(request, ForgotIn)
-    result = {"ok": True, "sent": settings.email_enabled}
     if not settings.email_enabled and not settings.DEV_CODES:
         raise HTTPException(503, tr("Email yuborish sozlanmagan. Administrator bilan bog'laning"))
+    if not resend_limiter.hit(data.email):      # mavjud bo'lmagan email uchun ham bir xil
+        raise HTTPException(429, tr("Yangi kodni {n} soniyadan keyin so'rang", n=settings.CODE_RESEND_SEC))
+    result = {"ok": True, "sent": settings.email_enabled}
     with get_db(immediate=True) as db:
         user = one(db.execute("SELECT id, lang FROM users WHERE email = ? AND is_active = 1 AND deleted_at IS NULL", (data.email,)))
         if not user:
             burn_time()
             return ok(result)
-        last = db.execute("SELECT created_at FROM codes WHERE purpose = 'reset' AND target = ? ORDER BY id DESC LIMIT 1", (data.email,)).fetchone()
-        if last and (datetime.now(timezone.utc).replace(tzinfo=None) - datetime.fromisoformat(last["created_at"])).total_seconds() < settings.CODE_RESEND_SEC:
-            raise HTTPException(429, tr("Yangi kodni {n} soniyadan keyin so'rang", n=settings.CODE_RESEND_SEC))
-        code = new_code()
-        db.execute("UPDATE codes SET used_at = datetime('now') WHERE purpose = 'reset' AND target = ? AND used_at IS NULL", (data.email,))
-        expires = (datetime.now(timezone.utc) + timedelta(minutes=settings.CODE_TTL_MIN)).strftime("%Y-%m-%d %H:%M:%S")
-        db.execute("INSERT INTO codes (purpose, target, code_hash, expires_at) VALUES ('reset', ?, ?, ?)", (data.email, hash_code(code, "reset", data.email), expires))
-    delivered = channels.send_reset_code(data.email, code, user["lang"])
-    result["sent"] = delivered
-    if not delivered and settings.DEV_CODES:
-        result["dev_code"] = code      # faqat dev/demo: email sozlanmagan
+        code = _issue_code(db, "reset", data.email)
+    if settings.email_enabled:
+        # Javobdan keyin, alohida oqimda: sekin SMTP/ko'prik serverni to'xtatib qo'ymaydi
+        return JSONResponse(result, background=BackgroundTask(channels.send_reset_code, data.email, code, user["lang"]))
+    result["dev_code"] = code      # faqat dev/demo: email sozlanmagan
     return ok(result)
 
 
@@ -231,25 +281,17 @@ async def reset(request: Request):
     if not code_limiter.hit(client_ip(request)):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     data = await parse_body(request, ResetIn)
-    problem = password_problem(data.password)
+    problem = password_problem(data.password, data.email)
     if problem:
         raise HTTPException(422, problem)
-    bad = HTTPException(400, tr("Kod noto'g'ri yoki muddati o'tgan"))
     with get_db(immediate=True) as db:
-        c = one(db.execute("SELECT * FROM codes WHERE purpose = 'reset' AND target = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1", (data.email,)))
-        if not c:
-            raise bad
-        # Urinish tranzaksiya bekor bo'lsa ham hisoblanishi uchun darhol yoziladi
-        db.execute("UPDATE codes SET attempts = attempts + 1 WHERE id = ?", (c["id"],))
-        expired = c["expires_at"] < datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-        if expired or c["attempts"] >= settings.CODE_MAX_ATTEMPTS or c["code_hash"] != hash_code(data.code, "reset", data.email):
-            db.execute("COMMIT"); db.execute("BEGIN IMMEDIATE")
-            raise bad
+        code_id = _check_code(db, "reset", data.email, data.code)
         user = one(db.execute("SELECT id FROM users WHERE email = ? AND is_active = 1 AND deleted_at IS NULL", (data.email,)))
         if not user:
-            raise bad
-        db.execute("UPDATE codes SET used_at = datetime('now') WHERE id = ?", (c["id"],))
+            raise HTTPException(400, tr("Kod noto'g'ri yoki muddati o'tgan"))
+        db.execute("UPDATE codes SET used_at = datetime('now') WHERE id = ?", (code_id,))
         db.execute("UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?", (hash_password(data.password), user["id"]))
+        db.execute("DELETE FROM passkeys WHERE user_id = ?", (user["id"],))      # tiklash — egallangan akkauntni qaytarish ham
         revoke_user_sessions(db, user["id"])
     return ok()
 
@@ -258,10 +300,8 @@ async def reset(request: Request):
 async def delete_account(request: Request):
     user = request.state.user
     data = await parse_body(request, DeleteAccountIn)
+    await check_password(user["id"], data.password)
     with get_db(immediate=True) as db:
-        row = one(db.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)))
-        if not verify_password(data.password, row["password_hash"]):
-            raise HTTPException(403, tr("Joriy parol noto'g'ri"))
         if user["role"] == "admin":
             raise HTTPException(403, tr("Administrator akkauntini o'chirib bo'lmaydi"))
         active = db.execute("SELECT COUNT(*) FROM bookings WHERE status IN ('pending', 'accepted', 'in_progress') AND (customer_id = ? OR cleaner_id = ?)",
@@ -273,9 +313,16 @@ async def delete_account(request: Request):
         db.execute("UPDATE users SET full_name = ?, email = ?, phone = NULL, phone_norm = NULL, password_hash = ?, is_active = 0, deleted_at = datetime('now') WHERE id = ?",
                    (tr("O'chirilgan foydalanuvchi"), anon, hash_password(secrets.token_urlsafe(24)), user["id"]))
         db.execute("DELETE FROM addresses WHERE user_id = ?", (user["id"],))
+        db.execute("DELETE FROM passkeys WHERE user_id = ?", (user["id"],))
         db.execute("DELETE FROM cleaner_areas WHERE user_id = ?", (user["id"],))
+        files = [r["filename"] for r in db.execute("SELECT filename FROM cleaner_documents WHERE user_id = ?", (user["id"],)).fetchall()]
+        db.execute("DELETE FROM cleaner_documents WHERE user_id = ?", (user["id"],))
+        files += [r["filename"] for r in db.execute("SELECT filename FROM booking_photos WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id = ?)", (user["id"],)).fetchall()]
+        db.execute("DELETE FROM booking_photos WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id = ?)", (user["id"],))
+        db.execute("UPDATE cleaner_profiles SET bio = NULL, show_publicly = 0 WHERE user_id = ?", (user["id"],))
         revoke_user_sessions(db, user["id"])
         audit(db, request, "account_deleted", "user", user["id"])
+    await run_in_threadpool(documents.erase, files)
     resp = JSONResponse({"ok": True})
     clear_auth_cookie(resp)
     return resp

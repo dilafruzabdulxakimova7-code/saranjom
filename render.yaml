@@ -11,7 +11,7 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: SEED_DEMO
-        value: "1"
+        value: "0"
       - key: DEMO_MODE
         value: "1"
       - key: SUPABASE_BUCKET

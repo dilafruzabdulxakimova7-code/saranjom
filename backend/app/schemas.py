@@ -24,8 +24,9 @@ class RegisterIn(Strict):
     phone: Optional[str] = Field(default=None, max_length=30)
     password: str = Field(min_length=8, max_length=128)
     role: Literal["customer", "cleaner"] = "customer"
-    lang: Literal["uz", "ru"] = "uz"
+    lang: Literal["uz", "ru", "en"] = "uz"
     accept_terms: bool
+    code: Optional[str] = Field(default=None, pattern=r"^\d{6}$")      # email tasdiqlash kodi
 
     _e = field_validator("email")(lambda cls, v: _email(v))
 
@@ -40,6 +41,7 @@ class RegisterIn(Strict):
 class LoginIn(Strict):
     login: str = Field(min_length=3, max_length=120)      # email yoki telefon
     password: str = Field(min_length=1, max_length=128)
+    remember: bool = True
 
 
 class ForgotIn(Strict):
@@ -57,12 +59,28 @@ class ResetIn(Strict):
 class ProfileIn(Strict):
     full_name: Optional[str] = Field(default=None, min_length=2, max_length=80)
     phone: Optional[str] = Field(default=None, max_length=30)
-    lang: Optional[Literal["uz", "ru"]] = None
+    lang: Optional[Literal["uz", "ru", "en"]] = None
 
 
 class PasswordIn(Strict):
     current: str = Field(min_length=1, max_length=128)
     new: str = Field(min_length=8, max_length=128)
+
+
+class PasskeyOptionsIn(Strict):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class PasskeyIn(Strict):
+    challenge_id: str = Field(min_length=1, max_length=64)
+    credential: dict
+    name: str = Field(min_length=1, max_length=60)
+
+
+class PasskeyLoginIn(Strict):
+    challenge_id: str = Field(min_length=1, max_length=64)
+    credential: dict
+    remember: bool = True
 
 
 class DeleteAccountIn(Strict):
@@ -101,6 +119,10 @@ class BookingIn(Strict):
 
 class ReasonIn(Strict):
     reason: Optional[str] = Field(default=None, max_length=300)
+
+
+class TaskIn(Strict):
+    done: bool
 
 
 class CompleteIn(Strict):
@@ -153,8 +175,10 @@ class ServiceIn(Strict):
     slug: str = Field(pattern=r"^[a-z0-9-]{2,40}$")
     name_uz: str = Field(min_length=2, max_length=80)
     name_ru: str = Field(min_length=2, max_length=80)
+    name_en: str = Field(default="", max_length=80)
     desc_uz: str = Field(default="", max_length=400)
     desc_ru: str = Field(default="", max_length=400)
+    desc_en: str = Field(default="", max_length=400)
     icon: str = Field(default="sparkle", max_length=20)
     base_price: int = Field(ge=0, le=100_000_000)
     price_per_room: int = Field(ge=0, le=100_000_000)
@@ -169,6 +193,7 @@ class ExtraIn(Strict):
     slug: str = Field(pattern=r"^[a-z0-9-]{2,40}$")
     name_uz: str = Field(min_length=2, max_length=80)
     name_ru: str = Field(min_length=2, max_length=80)
+    name_en: str = Field(default="", max_length=80)
     price: int = Field(ge=0, le=100_000_000)
     minutes: int = Field(ge=0, le=600)
     is_active: bool = True
@@ -178,6 +203,7 @@ class AreaIn(Strict):
     slug: str = Field(pattern=r"^[a-z0-9-]{2,40}$")
     name_uz: str = Field(min_length=2, max_length=80)
     name_ru: str = Field(min_length=2, max_length=80)
+    name_en: str = Field(default="", max_length=80)
     surcharge: int = Field(ge=0, le=10_000_000)
     is_active: bool = True
 

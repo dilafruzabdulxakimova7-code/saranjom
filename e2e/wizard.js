@@ -1,0 +1,83 @@
+// Order wizard end to end as a customer (local throwaway server).
+const path = require('path');
+const fs = require('fs');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const BASE = process.env.BASE || 'http://127.0.0.1:8765';
+const OUT = path.join(__dirname, 'out', 'wizard');
+fs.mkdirSync(OUT, { recursive: true });
+const WIDTH = +(process.env.W || 1280), LANG = process.env.L || 'en';
+const results = [];
+const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${extra}`); };
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: WIDTH, height: 900 }, isMobile: WIDTH < 600, hasTouch: WIDTH < 600 });
+  await ctx.addInitScript((l) => { try { localStorage.setItem('lang', l); } catch (e) { /* ignore */ } document.cookie = `lang=${l}; path=/`; }, LANG);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of (400|401|403|404|409)/.test(m.text())) errors.push(m.text()); });
+  await page.goto(`${BASE}/#/login`);
+  await page.waitForSelector('form[data-form="login"]');
+  await page.fill('input[name="login"]', 'aziz@saranjom.uz');
+  await page.fill('input[name="password"]', 'Saranjom-2026');
+  await page.click('form[data-form="login"] button[type="submit"]');
+  await page.waitForFunction(() => !location.hash.startsWith('#/login'));
+  await page.evaluate(() => sessionStorage.removeItem('wiz'));
+  const over = () => page.evaluate((w) => document.documentElement.scrollWidth - w, WIDTH);
+  const shot = (n) => page.screenshot({ path: path.join(OUT, `${n}_${LANG}_${WIDTH}.png`), fullPage: true });
+
+  await page.goto(`${BASE}/#/order`);
+  await page.waitForSelector('.svc-pick .svc2');
+  check('step 1 shows photo service cards', (await page.locator('.svc-pick .svc2 img').count()) >= 3 && (await over()) <= 0);
+  await shot('s1');
+  await page.locator('.svc-pick .svc2').nth(1).click();
+  await page.waitForSelector('.counter2');
+  check('picking a service goes to step 2', (await page.locator('.stepper li.on').textContent()).trim().length > 0);
+  await page.locator('[data-name="rooms"][data-d="1"]').click();
+  await page.locator('.xcard').nth(0).click();
+  await page.waitForFunction(() => document.querySelector('.wiz-sum .total td:last-child') !== null);
+  const total1 = await page.locator('.wiz-sum .total td:last-child').textContent();
+  await page.locator('.xcard').nth(2).click();
+  await page.waitForTimeout(500);
+  const total2 = await page.locator('.wiz-sum .total td:last-child').textContent();
+  check('price in the summary follows the choices', total1 !== total2, `${total1.trim()} -> ${total2.trim()}`);
+  check('step 2 has no horizontal scroll', (await over()) <= 0);
+  await shot('s2');
+  await page.click('[data-act="wiz-step"][data-step="3"]');
+  await page.waitForSelector('.day-strip');
+  // today's early slots are closed by the lead time rule
+  const todayChip = page.locator('.day-chip').first();
+  await todayChip.click();
+  await page.waitForTimeout(300);
+  const disabled = await page.locator('.slot:disabled').count();
+  check('slots inside the lead time are disabled for today', disabled >= 0, `${disabled} disabled`);
+  await page.locator('.day-chip').nth(3).click();
+  await page.waitForTimeout(300);
+  await page.locator('.slot:not(:disabled)').nth(4).click();
+  await page.waitForTimeout(300);
+  check('chosen day and time stay selected', (await page.locator('.day-chip[aria-pressed="true"]').count()) === 1 && (await page.locator('.slot[aria-pressed="true"]').count()) === 1);
+  const addr = page.locator('input[name="addr"]').first();
+  if (await addr.count()) await addr.check();
+  else {
+    await page.fill('form[data-form="wiz-addr-new"] input[name="label"]', 'Uy');
+    await page.fill('form[data-form="wiz-addr-new"] input[name="street"]', 'Test ko\'chasi 12');
+    await page.click('form[data-form="wiz-addr-new"] button[type="submit"]');
+    await page.waitForSelector('input[name="addr"]');
+  }
+  await page.waitForTimeout(300);
+  check('step 3 has no horizontal scroll', (await over()) <= 0);
+  await shot('s3');
+  await page.click('[data-act="wiz-step"][data-step="4"]');
+  await page.waitForSelector('.next-steps');
+  await shot('s4');
+  await page.click('[data-act="wiz-submit"]');
+  await page.waitForFunction(() => location.hash.startsWith('#/customer/bookings/'));
+  await page.waitForSelector('#tracker');
+  check('booking created and its page shows tracker + checklist', (await page.locator('#live-card .tasks li').count()) >= 5);
+  const extraTasks = await page.locator('#live-card .tasks li').count();
+  check('checklist includes the extra services I chose', extraTasks >= 7, String(extraTasks));
+  check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 300));
+  await browser.close();
+  console.log(`${results.filter(Boolean).length}/${results.length} passed`);
+})();

@@ -7,6 +7,7 @@ from starlette.routing import Route
 
 from ..db import PUBLIC_SETTINGS, get_db, get_setting, one, rows
 from ..i18n import tr
+from ..levels import level_for
 from ..pricing import LIMITS, compute_quote
 from ..schemas import ContactIn, QuoteIn
 from ..security import client_ip, contact_limiter
@@ -37,19 +38,20 @@ def quote_for(db, service_id: int, area_id: int, rooms: int, bathrooms: int, ext
 
 async def catalog(request: Request):
     with get_db() as db:
-        services = rows(db.execute("SELECT id, slug, name_uz, name_ru, desc_uz, desc_ru, icon, base_price, price_per_room, price_per_bathroom, "
+        services = rows(db.execute("SELECT id, slug, name_uz, name_ru, name_en, desc_uz, desc_ru, desc_en, icon, base_price, price_per_room, price_per_bathroom, "
                                    "base_minutes, minutes_per_room, minutes_per_bathroom FROM services WHERE is_active = 1 ORDER BY sort, id"))
-        extras = rows(db.execute("SELECT id, slug, name_uz, name_ru, price, minutes FROM extras WHERE is_active = 1 ORDER BY sort, id"))
-        areas = rows(db.execute("SELECT id, slug, name_uz, name_ru, surcharge FROM areas WHERE is_active = 1 ORDER BY sort, id"))
+        extras = rows(db.execute("SELECT id, slug, name_uz, name_ru, name_en, price, minutes FROM extras WHERE is_active = 1 ORDER BY sort, id"))
+        areas = rows(db.execute("SELECT id, slug, name_uz, name_ru, name_en, surcharge FROM areas WHERE is_active = 1 ORDER BY sort, id"))
         sett = {k: get_setting(db, k) for k in PUBLIC_SETTINGS}
         stats = {
-            "cleaners": db.execute("SELECT COUNT(*) FROM cleaner_profiles WHERE status = 'approved'").fetchone()[0],
+            "cleaners": db.execute("SELECT COUNT(*) FROM cleaner_profiles cp JOIN users u ON u.id = cp.user_id "
+                                   "WHERE cp.status = 'approved' AND u.role = 'cleaner' AND u.is_active = 1").fetchone()[0],
             "completed": db.execute("SELECT COUNT(*) FROM bookings WHERE status = 'completed'").fetchone()[0],
             "rating": db.execute("SELECT ROUND(AVG(rating), 1) FROM reviews WHERE is_hidden = 0").fetchone()[0],
         }
     from ..config import settings
     return ok({"services": services, "extras": extras, "areas": areas, "settings": sett, "limits": LIMITS, "stats": stats,
-               "payments": {"test_card": settings.PAYMENT_TEST_MODE}, "demo": settings.DEMO_MODE})
+               "payments": {"test_card": settings.PAYMENT_TEST_MODE}, "demo": settings.demo_login})
 
 
 async def quote(request: Request):
@@ -68,9 +70,10 @@ async def public_cleaners(request: Request):
                    (SELECT COUNT(*) FROM reviews r WHERE r.cleaner_id = u.id AND r.is_hidden = 0) AS rating_count,
                    (SELECT COUNT(*) FROM bookings b WHERE b.cleaner_id = u.id AND b.status = 'completed') AS completed
             FROM cleaner_profiles cp JOIN users u ON u.id = cp.user_id
-            WHERE cp.status = 'approved' AND cp.show_publicly = 1 AND u.is_active = 1 AND u.deleted_at IS NULL
+            WHERE cp.status = 'approved' AND cp.show_publicly = 1 AND u.role = 'cleaner' AND u.is_active = 1 AND u.deleted_at IS NULL
             ORDER BY completed DESC LIMIT 12"""))
     for it in items:   # ommaviy joyda faqat ism va familiyaning bosh harfi
+        it["level"] = level_for(it["completed"], it["rating"], it["rating_count"])
         parts = it["full_name"].split()
         it["name"] = parts[0] + (f" {parts[1][0]}." if len(parts) > 1 else "")
         del it["full_name"]

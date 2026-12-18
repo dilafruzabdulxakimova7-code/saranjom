@@ -9,19 +9,21 @@ from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from .config import settings
+from .config import PUBLISHED_DEMO_PASSWORD, settings
 from .db import get_db, init_db
-from .i18n import current_lang, detect_lang, tr
-from .routes import account, admin, auth, bookings, public
+from .i18n import SUPPORTED, current_lang, detect_lang, tr
+from .routes import account, admin, auth, bookings, documents, passkeys, progress, public
 from .utils import ApiValidationError
 
 log = logging.getLogger("saranjom")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+for _type, _ext in (("image/webp", ".webp"), ("image/avif", ".avif"), ("image/svg+xml", ".svg"), ("text/javascript", ".js")):
+    mimetypes.add_type(_type, _ext)       # minimal Docker tasvirida /etc/mime.types bo'lmasligi mumkin
 APP_VERSION = "1.0 (2026-12-16)"
 
 SECURITY_HEADERS = {
@@ -59,6 +61,8 @@ class SecurityMiddleware:
             if headers.get(b"x-requested-with") != b"fetch":
                 return await JSONResponse({"detail": tr("CSRF tekshiruvidan o'tmadi")}, status_code=403)(scope, receive, send)
             limit = settings.MAX_JSON_BODY
+            if (scope["method"] == "PUT" and path.startswith("/api/cleaner/documents/")) or (scope["method"] == "POST" and path.endswith("/photos") and path.startswith("/api/bookings/")):
+                limit = settings.MAX_IMAGE_MB * 1024 * 1024
             try:
                 declared = int(headers.get(b"content-length", b"0") or 0)
             except ValueError:
@@ -84,7 +88,8 @@ class SecurityMiddleware:
                 if path.startswith("/api/"):
                     hdrs.append((b"cache-control", b"no-store"))
                 elif b"cache-control" not in existing:
-                    hdrs.append((b"cache-control", b"no-cache"))   # ETag bilan tekshiriladi: yangi versiya darhol ko'rinadi
+                    # rasm va ikonkalar kamdan-kam o'zgaradi: kun bo'yi keshlanadi; kod har safar ETag bilan tekshiriladi (yangi versiya darhol ko'rinadi)
+                    hdrs.append((b"cache-control", b"public, max-age=86400, stale-while-revalidate=604800" if path.startswith(("/img/", "/icons/")) else b"no-cache"))
                 if settings.COOKIE_SECURE:
                     hdrs.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
                 message["headers"] = hdrs
@@ -112,6 +117,14 @@ async def server_error(request: Request, exc: Exception):
     return JSONResponse({"detail": tr("Serverda kutilmagan xato yuz berdi")}, status_code=500)
 
 
+async def language_address(request):
+    """/uz, /ru/login kabi manzillar: tilni eslab qolib, ilovaning o'sha bo'limiga o'tkazadi (faqat shu sayt ichida)."""
+    _, code, *rest = request.url.path.split("/", 2)
+    response = RedirectResponse(f"/#/{rest[0].lstrip('/') if rest else ''}", status_code=302)
+    response.set_cookie("lang", code, max_age=365 * 86400, samesite="lax", path="/")
+    return response
+
+
 async def health(request: Request):
     from . import persist
     st = persist.status()
@@ -127,26 +140,50 @@ def ensure_admins() -> None:
     """ADMIN_EMAILS dagi (birinchi) akkaunt admin bo'ladi. Admin ro'yxatdan o'tish orqali hech qachon berilmaydi.
     ADMIN_PASSWORD berilsa: akkaunt yo'q bo'lsa yaratiladi; bor bo'lib admin bo'lmasa — admin qilinadi va paroli o'rnatiladi
     (oldindan boshqa odam shu emailni band qilgan bo'lsa ham egallab olinadi); ADMIN_PASSWORD_RESET=true — parol har safar qayta o'rnatiladi."""
-    from .security import hash_password, revoke_user_sessions
+    from .security import hash_password, revoke_user_sessions, verify_password
     pw = os.getenv("ADMIN_PASSWORD", "").strip()
     if not settings.ADMIN_EMAILS or not pw:
+        return
+    production = settings.ENV == "production"
+    if production and pw == PUBLISHED_DEMO_PASSWORD:
+        log.warning("ADMIN_PASSWORD hammaga ma'lum demo parol — e'tiborga olinmadi")
         return
     reset = os.getenv("ADMIN_PASSWORD_RESET", "").lower() == "true"
     with get_db(immediate=True) as db:
         for email in list(settings.ADMIN_EMAILS)[:1]:
-            u = db.execute("SELECT id, role FROM users WHERE email = ?", (email,)).fetchone()
+            u = db.execute("SELECT id, role, password_hash FROM users WHERE email = ?", (email,)).fetchone()
             if not u:
                 db.execute("INSERT INTO users (full_name, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'admin', 1)", ("Administrator", email, hash_password(pw)))
                 log.info("Administrator yaratildi: %s", email)
-            elif u["role"] != "admin" or reset:
-                db.execute("UPDATE users SET role = 'admin', password_hash = ?, is_active = 1, deleted_at = NULL, email_verified = 1 WHERE id = ?", (hash_password(pw), u["id"]))
+            elif u["role"] != "admin" or reset or (production and verify_password(PUBLISHED_DEMO_PASSWORD, u["password_hash"])):
+                db.execute("UPDATE users SET role = 'admin', password_hash = ?, is_active = 1, block_reason = NULL, deleted_at = NULL, email_verified = 1 WHERE id = ?", (hash_password(pw), u["id"]))
                 revoke_user_sessions(db, u["id"])
                 log.info("Administrator tayyorlandi: %s", email)
+
+
+def lock_published_demo_accounts() -> None:
+    """Productionda paroli hammaga ma'lum demo hisoblar bilan kirib bo'lmaydi: hisob o'chirilmaydi, bloklanadi va
+    sessiyalari yopiladi. Parolini o'zgartirgan demo hisoblarga tegilmaydi."""
+    if settings.ENV != "production":
+        return
+    from .security import revoke_user_sessions, verify_password
+    with get_db(immediate=True) as db:
+        for u in db.execute("SELECT id, email, password_hash FROM users WHERE is_demo = 1 AND is_active = 1 AND deleted_at IS NULL").fetchall():
+            if verify_password(PUBLISHED_DEMO_PASSWORD, u["password_hash"]):
+                db.execute("UPDATE users SET is_active = 0, block_reason = 'Ochiq demo paroli' WHERE id = ?", (u["id"],))
+                revoke_user_sessions(db, u["id"])
+                log.warning("Ochiq parolli demo hisob bloklandi: %s", u["email"])
 
 
 def seed_if_requested() -> None:
     if os.getenv("SEED_DEMO", "").strip().lower() not in ("1", "true", "yes", "on"):
         return
+    if settings.ENV == "production":
+        from .security import password_problem
+        private = os.getenv("SEED_PASSWORD", "")
+        if not private or private == PUBLISHED_DEMO_PASSWORD or password_problem(private):
+            log.warning("SEED_DEMO e'tiborga olinmadi: productionda demo ma'lumot uchun shaxsiy, kuchli SEED_PASSWORD kerak")
+            return
     from scripts import seed
     seed.seed()
 
@@ -157,6 +194,7 @@ async def lifespan(app):
     persist.restore()        # Supabase sozlangan bo'lsa: oxirgi nusxani tiklash
     init_db()
     seed_if_requested()
+    lock_published_demo_accounts()
     ensure_admins()
     housekeeping.expire_stale()
     log.info("Ma'lumotlar bazasi tayyor: %s", settings.DB_PATH)
@@ -172,8 +210,9 @@ async def lifespan(app):
 def create_app() -> Starlette:
     routes = [
         Route("/api/health", health),
-        *auth.routes, *public.routes, *bookings.routes, *account.routes, *admin.routes,
+        *auth.routes, *public.routes, *bookings.routes, *documents.routes, *passkeys.routes, *progress.routes, *account.routes, *admin.routes,
         Route("/api/{rest:path}", api_not_found, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]),
+        *(Route(path, language_address) for code in SUPPORTED for path in (f"/{code}", f"/{code}/{{rest:path}}")),
         Mount("/", StaticFiles(directory=settings.STATIC_DIR, html=True), name="static"),
     ]
     return Starlette(

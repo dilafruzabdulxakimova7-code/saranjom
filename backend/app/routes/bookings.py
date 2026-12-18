@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.routing import Route
 
+from .. import checklists
 from ..db import get_db, get_setting, one, rows
 from ..i18n import tr
 from ..pricing import START_EARLY_MINUTES, check_schedule, end_time, next_status
@@ -39,7 +40,7 @@ def booking_view(db, b: dict, viewer: dict) -> dict:
     b = _loads(dict(b))
     role = "admin" if viewer["role"] == "admin" else ("customer" if b["customer_id"] == viewer["id"] else
                                                       ("cleaner" if b["cleaner_id"] == viewer["id"] else "offer"))
-    out = {k: b[k] for k in ("id", "status", "service_id", "service_name_uz", "service_name_ru", "area_id", "area_name_uz", "area_name_ru",
+    out = {k: b[k] for k in ("id", "status", "service_id", "service_name_uz", "service_name_ru", "service_name_en", "area_id", "area_name_uz", "area_name_ru", "area_name_en",
                              "rooms", "bathrooms", "extras", "scheduled_at", "ends_at", "duration_min", "payment_method", "payment_status",
                              "created_at", "confirmed_at", "cancel_reason", "cancelled_by", "is_demo")}
     out["role"] = role
@@ -48,9 +49,13 @@ def booking_view(db, b: dict, viewer: dict) -> dict:
         return out
     out["price_total"] = b["price_total"]
     out["price_breakdown"] = b["price_breakdown"]
+    closed = b["status"] == "cancelled" and role != "admin"      # bekor bo'lgach aloqa ma'lumoti endi kerak emas
     out["note"] = b["note"]
     out["completion_report"] = b["completion_report"]
-    out["address"] = {"street": b["addr_street"], "apartment": b["addr_apartment"], "notes": b["addr_notes"]}
+    if not (closed and role == "cleaner"):
+        out["address"] = {"street": b["addr_street"], "apartment": b["addr_apartment"], "notes": b["addr_notes"]}
+    else:
+        out["note"] = None
     if role in ("customer", "admin"):
         out["customer_id"] = b["customer_id"]
         c = one(db.execute("SELECT full_name, phone FROM users WHERE id = ?", (b["customer_id"],)))
@@ -59,16 +64,21 @@ def booking_view(db, b: dict, viewer: dict) -> dict:
         if b["cleaner_id"]:
             cl = one(db.execute("SELECT id, full_name, phone FROM users WHERE id = ?", (b["cleaner_id"],)))
             rt = one(db.execute("SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS n FROM reviews WHERE cleaner_id = ? AND is_hidden = 0", (b["cleaner_id"],)))
-            out["cleaner"] = {"id": cl["id"], "full_name": cl["full_name"], "phone": cl["phone"], "rating": rt["avg"], "rating_count": rt["n"]}
+            out["cleaner"] = {"id": cl["id"], "full_name": cl["full_name"], "phone": None if closed else cl["phone"], "rating": rt["avg"], "rating_count": rt["n"]}
     if role in ("cleaner", "admin"):
         out["cleaner_id"] = b["cleaner_id"]
         out["cleaner_payout"] = b["cleaner_payout"]
         if role == "cleaner":
             out["customer"] = one(db.execute("SELECT full_name, phone FROM users WHERE id = ?", (b["customer_id"],)))
+            if closed:
+                out["customer"]["phone"] = None
             del out["price_total"], out["price_breakdown"]
     if role == "admin":
         out["commission"] = b["commission"]
         out["commission_bps"] = b["commission_bps"]
+    out["tasks"] = checklists.tasks_for(db, b["id"])
+    out["progress"] = checklists.progress(out["tasks"])
+    out["photos"] = [{"id": r["id"], "kind": r["kind"], "created_at": r["created_at"]} for r in db.execute("SELECT id, kind, created_at FROM booking_photos WHERE booking_id = ? ORDER BY id", (b["id"],))]
     r = one(db.execute("SELECT rating, comment, is_hidden FROM reviews WHERE booking_id = ?", (b["id"],)))
     out["review"] = r if r and (role != "cleaner" or not r["is_hidden"]) else None
     out["events"] = rows(db.execute("SELECT type, note, created_at FROM booking_events WHERE booking_id = ? ORDER BY id", (b["id"],)))
@@ -136,28 +146,29 @@ async def create_booking(request: Request):
         commission, payout = bps_split(quote["total"], bps)
         scheduled = fmt_dt(start)
         ends = end_time(scheduled, quote["duration_min"])
-        extras_snapshot = [{"slug": e["slug"], "name_uz": e["name_uz"], "name_ru": e["name_ru"], "price": e["price"]} for e in extras]
+        extras_snapshot = [{"slug": e["slug"], "name_uz": e["name_uz"], "name_ru": e["name_ru"], "name_en": e["name_en"], "price": e["price"]} for e in extras]
         try:
             cur = db.execute(
-                """INSERT INTO bookings (customer_id, service_id, area_id, service_name_uz, service_name_ru, area_name_uz, area_name_ru,
+                """INSERT INTO bookings (customer_id, service_id, area_id, service_name_uz, service_name_ru, service_name_en, area_name_uz, area_name_ru, area_name_en,
                    addr_street, addr_apartment, addr_notes, rooms, bathrooms, extras, scheduled_at, ends_at, duration_min, price_total,
                    price_breakdown, commission_bps, commission, cleaner_payout, payment_method, payment_status, note, idempotency_key, is_demo)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (user["id"], service["id"], area["id"], service["name_uz"], service["name_ru"], area["name_uz"], area["name_ru"],
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (user["id"], service["id"], area["id"], service["name_uz"], service["name_ru"], service["name_en"], area["name_uz"], area["name_ru"], area["name_en"],
                  addr["street"], addr["apartment"], addr["notes"], data.rooms, data.bathrooms, json.dumps(extras_snapshot, ensure_ascii=False),
                  scheduled, ends, quote["duration_min"], quote["total"], json.dumps(quote["lines"]), bps, commission, payout,
                  data.payment_method, "paid" if data.payment_method == "test_card" else "unpaid", data.note, data.idempotency_key, user["is_demo"]))
         except sqlite3.IntegrityError:
             raise HTTPException(409, tr("Bu buyurtma allaqachon yuborilgan"))
         bid = cur.lastrowid
+        checklists.create_for(db, bid, service["slug"], [e["slug"] for e in extras])
         if data.payment_method == "test_card":
             db.execute("INSERT INTO payments (booking_id, provider, amount, status) VALUES (?, 'test_card', ?, 'paid')", (bid, quote["total"]))
         add_event(db, bid, "created", user["id"])
         # Hududdagi tasdiqlangan va band bo'lmagan tozalovchilarga taklif haqida xabar
         for r in db.execute("""SELECT u.id FROM cleaner_areas ca JOIN cleaner_profiles cp ON cp.user_id = ca.user_id
                                JOIN users u ON u.id = ca.user_id
-                               WHERE ca.area_id = ? AND cp.status = 'approved' AND cp.is_available = 1 AND u.is_active = 1""", (area["id"],)).fetchall():
-            notify(db, r["id"], "offer_new", "/#/cleaner/offers", number=bid, service_uz=service["name_uz"], service_ru=service["name_ru"], when=scheduled)
+                               WHERE ca.area_id = ? AND cp.status = 'approved' AND cp.is_available = 1 AND u.role = 'cleaner' AND u.is_active = 1""", (area["id"],)).fetchall():
+            notify(db, r["id"], "offer_new", "/#/cleaner/offers", number=bid, service_uz=service["name_uz"], service_ru=service["name_ru"], service_en=service["name_en"], when=scheduled)
         b = one(db.execute("SELECT * FROM bookings WHERE id = ?", (bid,)))
         return ok({"booking": booking_view(db, b, user)}, 201)
 
@@ -240,9 +251,10 @@ async def confirm_booking(request: Request):
         b = get_visible(db, path_int(request), user)
         if b["customer_id"] != user["id"] or b["status"] != "completed":
             raise HTTPException(409, tr("Ish hali yakunlanmagan"))
-        db.execute("UPDATE bookings SET confirmed_at = COALESCE(confirmed_at, datetime('now')) WHERE id = ?", (b["id"],))
-        add_event(db, b["id"], "confirmed", user["id"])
-        notify(db, b["cleaner_id"], "work_confirmed", "/#/cleaner/jobs", number=b["id"])
+        if not b["confirmed_at"]:                  # takroriy bosish yangi hodisa va xabar yaratmaydi
+            db.execute("UPDATE bookings SET confirmed_at = datetime('now') WHERE id = ?", (b["id"],))
+            add_event(db, b["id"], "confirmed", user["id"])
+            notify(db, b["cleaner_id"], "work_confirmed", "/#/cleaner/jobs", number=b["id"])
         return ok({"booking": booking_view(db, one(db.execute("SELECT * FROM bookings WHERE id = ?", (b["id"],))), user)})
 
 

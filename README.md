@@ -6,10 +6,13 @@ Til: **o'zbekcha / ruscha**, telefonga mos (PWA). Demo ma'lumotlar bilan keladi.
 **Texnologiyalar:** Python 3.12 · Starlette + Uvicorn · SQLite (Supabase Storage'ga zaxira) · vanilla JS (SPA) · Docker · Render · Supabase · GitHub.
 
 ## Imkoniyatlar
-- **Mijoz:** 4 bosqichli buyurtma (narx darhol hisoblanadi), manzillar, bekor qilish (50% qaytarish qoidasi), tasdiqlash, baho, shikoyat, chat.
-- **Tozalovchi:** ariza → administrator tasdiqlaydi → hududdagi takliflar → qabul qilish (bir vaqtda ikki kishi bossa faqat bittasi yutadi) → boshlash/yakunlash, daromad, profil, hududlar.
-- **Administrator:** panel va grafik, buyurtmalar (tozalovchi tayinlash), foydalanuvchilar (bloklash/rol), arizalar, katalog (xizmat/qo'shimcha/tuman narxlari), sozlamalar (komissiya), sharhlar, shikoyatlar, to'lovlar, audit jurnali.
-- **Xavfsizlik:** scrypt parol, httpOnly cookie sessiya (serverda bekor qilinadi), CSRF sarlavhasi, CSP, tezlik cheklovlari, narx faqat serverda hisoblanadi, manzil/telefon faqat qabul qilgan tozalovchiga ko'rinadi.
+- **Mijoz:** rasmli 4 bosqichli buyurtma ustasi (narx darhol, sana/vaqt tugmalari), **jonli kuzatuv** (holat chizig‘i, tozalash ro‘yxati, oldin/keyin suratlari), chek (chop etish), qayta buyurtma, manzillar, bekor qilish (50% qaytarish qoidasi), baho, shikoyat, chat, boshlash yo‘riqnomasi, oylik xarajat.
+- **Tozalovchi:** ariza va hujjat yuklash → administrator tasdiqlaydi → hududdagi takliflar → qabul qilish (ikki kishi bossa faqat bittasi yutadi) → boshlash, **tozalash ro‘yxatini belgilash va surat yuklash**, yakunlash; haftalik **jadval**, **daromad** tahlili, **daraja** (Yangi → Brilliant), sharhlar va baholar taqsimoti.
+- **Administrator:** panel (harakat talab qiladigan ishlar, so‘nggi voqealar), **tahlil** (talab xaritasi, voronka, reyting, davrlar solishtiruvi), CSV hisobot, buyurtmalar (tozalovchi tayinlash), foydalanuvchilar, arizalar va hujjatlar, katalog (xizmat/qo‘shimcha/tuman, uch tilda), sozlamalar, sharhlar, shikoyatlar, to‘lovlar, audit jurnali.
+- **Hamma uchun:** uch til (o‘zbek, rus, ingliz), light/dark mavzu, **Ctrl+K** buyruqlar paneli, o‘rnatiladigan **PWA** (offlayn qobiq), jonli **narx kalkulyatori** bosh sahifada.
+- **Xavfsizlik:** scrypt parol va mashhur parollarni rad etish, httpOnly cookie sessiya (serverda bekor qilinadi, qurilmalar ro‘yxati), **passkey (WebAuthn)**, email kodi (OTP), CSRF sarlavhasi, CSP, tezlik cheklovlari, narx faqat serverda hisoblanadi, manzil/telefon/suratlar faqat tegishli ishtirokchilarga ko‘rinadi, shaxsiy ma’lumot keshlanmaydi.
+
+Namoyish uchun: `docs/DEMO_GUIDE.md`. Hujjatlar: `docs/` (hisobotlar), brauzer tekshiruvlari: `e2e/README.md`.
 
 ## Lokal ishga tushirish
 ```bash
@@ -21,6 +24,8 @@ uvicorn app.main:app --reload                             # http://localhost:800
 python -m pytest -q                                       # testlar
 ```
 Demo hisoblar (parol hammasiga: `Saranjom-2026`): `admin@saranjom.uz`, `malika@saranjom.uz` va `aziz@saranjom.uz` (mijozlar), `nodira@saranjom.uz` va `gulnora@saranjom.uz` (tozalovchilar), `dilnoza@saranjom.uz` (ariza kutmoqda).
+
+Bu parol **faqat lokal** uchun. `APP_ENV=production` bo'lsa, shu parolli demo hisoblar server yonishida bloklanadi, tayyor demo tugmalari ko'rinmaydi.
 
 ## Joylash: GitHub → Supabase → Render
 1. **GitHub:** kodni repoga push qiling (`.env` hech qachon yuklanmaydi — `.gitignore` himoya qiladi).
@@ -38,15 +43,18 @@ Demo hisoblar (parol hammasiga: `Saranjom-2026`): `admin@saranjom.uz`, `malika@s
 | `ADMIN_EMAILS` | admin emaili (masalan `dilafruzabdulxakimova7@gmail.com`) |
 | `ADMIN_PASSWORD` | admin paroli (kamida 8 belgi, katta+kichik harf+raqam) |
 | `PUBLIC_URL` | Render bergan manzil (`https://saranjom.onrender.com`) |
-| `SEED_DEMO` / `DEMO_MODE` | `1` = demo ma'lumot va demo hisoblar; haqiqiy ishga o'tganda `0` |
-| `EMAIL_RELAY_URL`, `EMAIL_RELAY_TOKEN` | ixtiyoriy: `backend/scripts/gmail_relay.gs` (parolni tiklash xati uchun) |
+| `SEED_DEMO` | `0`. Hostingda demo ma'lumot kerak bo'lsa `1` va shaxsiy `SEED_PASSWORD` (README'dagi parol qabul qilinmaydi) |
+| `DEMO_MODE` | `1` = sinov karta bilan to'lov ishlaydi; haqiqiy mijozlar kelganda `0` |
+| `EMAIL_RELAY_URL`, `EMAIL_RELAY_TOKEN` | ixtiyoriy: `backend/scripts/gmail_relay.gs` (parolni tiklash va ro'yxatdan o'tish kodi uchun) |
+| `REQUIRE_EMAIL_CODE` | `auto` (standart): email sozlangan bo'lsa ro'yxatdan o'tishda kod so'raladi. Xat yetib bormasa hech kim ro'yxatdan o'ta olmaydi — unda `0` |
 
 4. Birinchi ishga tushishdan keyin `https://<manzil>/api/health` da `"storage": "supabase"` ko'rinishi kerak. Render free xizmat 15 daqiqa harakatsizlikdan keyin uxlaydi — birinchi so'rov ~30 soniya kutadi, ma'lumotlar saqlanib qoladi.
+5. Supabase sozlangan bo'lib, zaxirani o'qib bo'lmasa (tarmoq uzilishi, noto'g'ri kalit), server **ataylab ishga tushmaydi** — aks holda bo'sh baza zaxira ustiga yozilib ketardi. Render logini tekshiring.
 
 ## Tuzilma
 ```
 backend/app/   config, db, security, pricing, persist (Supabase zaxira), usersync, routes/{auth,public,bookings,account,admin}
-backend/tests/ 38 ta avtomatik test
+backend/tests/ avtomatik testlar
 backend/scripts/ seed.py, create_admin.py, supabase_users.sql, gmail_relay.gs
 frontend/      index.html, css/, js/ (views-*.js, i18n-ru.js), sw.js, manifest
 ```

@@ -74,7 +74,7 @@ def _sync_auth(rows: list[dict]) -> None:
         if not em or r["deleted_at"] or em in _auth_known or em.endswith(".invalid"):
             continue
         try:
-            _auth_req("POST", "admin/users", {"email": em, "email_confirm": True,
+            _auth_req("POST", "admin/users", {"email": em, "email_confirm": bool(r.get("email_verified")),
                                               "user_metadata": {"full_name": r["full_name"], "saranjom_id": r["id"], "role": r["role"]}})
         except urllib.error.HTTPError as e:
             if e.code != 422:

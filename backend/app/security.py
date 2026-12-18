@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from threading import Lock
 
 import jwt
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 
@@ -48,12 +49,30 @@ def burn_time() -> None:
     verify_password("x", _DUMMY_HASH)
 
 
-def password_problem(password: str) -> str | None:
-    """Parol qoidalari: kamida 8 belgi, katta va kichik harf, raqam. None — parol yaroqli."""
+# Eng ko'p sinab ko'riladigan parollar: so'z + raqam ko'rinishidagilar va tayyor ketma-ketliklar
+COMMON_WORDS = {"password", "qwerty", "qwertyuiop", "admin", "welcome", "iloveyou", "letmein", "parol", "salom", "saranjom",
+                "toshkent", "tashkent", "uzbekistan", "football", "monkey", "dragon"}
+COMMON_PASSWORDS = {"aa123456", "abc12345", "abcd1234", "qwer1234", "1q2w3e4r", "a1234567", "12345678a", "aa12345678"}
+LEET = str.maketrans({"@": "a", "0": "o", "$": "s", "1": "i", "3": "e"})
+
+
+def _is_common(password: str) -> bool:
+    lower = password.lower()
+    stem = re.fullmatch(r"(.*?)\d*[!.]*", lower, re.S).group(1)
+    return re.sub(r"[^a-z0-9]", "", lower) in COMMON_PASSWORDS or re.sub(r"[^a-z]", "", stem.translate(LEET)) in COMMON_WORDS
+
+
+def password_problem(password: str, email: str = "") -> str | None:
+    """Parol qoidalari: kamida 8 belgi, katta va kichik harf, raqam; mashhur parol va email nomi taqiqlanadi. None — yaroqli."""
     if len(password) < 8:
         return tr("Parol kamida 8 ta belgidan iborat bo'lishi kerak")
     if not (re.search(r"[a-zа-я]", password) and re.search(r"[A-ZА-Я]", password) and re.search(r"\d", password)):
         return tr("Parolda katta harf, kichik harf va raqam bo'lishi kerak")
+    if _is_common(password):
+        return tr("Bu parol juda oson topiladi. Boshqasini tanlang")
+    name = email.split("@")[0].lower()
+    if len(name) >= 4 and name in password.lower():
+        return tr("Parolda email manzilingizdagi nom bo'lmasligi kerak")
     return None
 
 
@@ -65,13 +84,14 @@ def _jti_hash(jti: str) -> str:
     return hashlib.sha256(jti.encode()).hexdigest()
 
 
-def create_session(db, user_id: int, role: str, request: Request | None = None) -> str:
+def create_session(db, user_id: int, role: str, request: Request | None = None, hours: int | None = None) -> str:
     jti = secrets.token_urlsafe(24)
     ua = (request.headers.get("user-agent", "") if request else "")[:200]
-    db.execute("INSERT INTO sessions (id, user_id, ip, user_agent) VALUES (?, ?, ?, ?)",
-               (_jti_hash(jti), user_id, client_ip(request) if request else None, ua))
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(user_id), "role": role, "jti": jti, "iat": now, "exp": now + timedelta(hours=settings.TOKEN_TTL_HOURS)}
+    expires = now + timedelta(hours=hours or settings.TOKEN_TTL_HOURS)
+    db.execute("INSERT INTO sessions (id, user_id, ip, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)",
+               (_jti_hash(jti), user_id, client_ip(request) if request else None, ua, expires.strftime("%Y-%m-%d %H:%M:%S")))
+    payload = {"sub": str(user_id), "role": role, "jti": jti, "iat": now, "exp": expires}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -90,8 +110,9 @@ def revoke_user_sessions(db, user_id: int, except_sid: str | None = None) -> int
     return db.execute(sql, params).rowcount
 
 
-def set_auth_cookie(response, token: str) -> None:
-    response.set_cookie(settings.COOKIE_NAME, token, max_age=settings.TOKEN_TTL_HOURS * 3600, httponly=True,
+def set_auth_cookie(response, token: str, persistent: bool = True) -> None:
+    # persistent=False — brauzer yopilganda o'chadigan cookie
+    response.set_cookie(settings.COOKIE_NAME, token, max_age=settings.TOKEN_TTL_HOURS * 3600 if persistent else None, httponly=True,
                         secure=settings.COOKIE_SECURE, samesite="lax", path="/")
 
 
@@ -198,9 +219,25 @@ class RateLimiter:
 
 login_limiter = RateLimiter(settings.LOGIN_ATTEMPTS, settings.LOGIN_WINDOW_SEC)
 account_limiter = RateLimiter(20, 900)
+passkey_limiter = RateLimiter(40, 900)
+password_check_limiter = RateLimiter(20, 900)
 code_limiter = RateLimiter(10, 900)
 forgot_limiter = RateLimiter(5, 900)
+upload_limiter = RateLimiter(30, 3600)
+resend_limiter = RateLimiter(1, settings.CODE_RESEND_SEC)   # bitta email uchun kod oralig'i
 register_limiter = RateLimiter(settings.REGISTER_PER_HOUR, 3600)
 message_limiter = RateLimiter(30, 60)
 booking_limiter = RateLimiter(20, 3600)
 contact_limiter = RateLimiter(5, 3600)
+
+
+async def check_password(user_id: int, password: str) -> None:
+    """Kirgan foydalanuvchidan joriy parolni qayta so'rash. Taxmin qilishga qarshi chegaralangan."""
+    key = f"u{user_id}"
+    if not password_check_limiter.hit(key):
+        raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
+    with get_db() as db:
+        row = db.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row or not await run_in_threadpool(verify_password, password, row["password_hash"]):
+        raise HTTPException(403, tr("Joriy parol noto'g'ri"))
+    password_check_limiter.reset(key)

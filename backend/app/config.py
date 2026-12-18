@@ -1,5 +1,6 @@
 """Ilova sozlamalari. Qiymatlar muhit o'zgaruvchilaridan (yoki .env fayldan) olinadi."""
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -18,10 +19,19 @@ def _load_dotenv() -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+        value = value.strip()
+        if value[:1] in ('"', "'") and value.find(value[0], 1) > 0:
+            value = value[1:value.find(value[0], 1)]          # qo'shtirnoq ichi o'zgarmaydi
+        else:
+            value = re.split(r"(?:^|\s+)#", value, maxsplit=1)[0]   # "KEY=1   # izoh" va "KEY=   # izoh"
+        os.environ.setdefault(key.strip(), value)
 
 
 _load_dotenv()
+
+
+# README'da ochiq yozilgan lokal demo paroli. Productionda bu parolli demo hisob ishlamaydi.
+PUBLISHED_DEMO_PASSWORD = "Saranjom-2026"
 
 
 def _bool(name: str, default: bool) -> bool:
@@ -61,9 +71,12 @@ class Settings:
 
     CODE_TTL_MIN: int = int(os.getenv("CODE_TTL_MIN", "10"))
     CODE_MAX_ATTEMPTS: int = 5
+    # Ro'yxatdan o'tishda email kodi: auto — email yuborish sozlangan bo'lsa; 1 — doim; 0 — so'ralmaydi
+    REQUIRE_EMAIL_CODE: str = os.getenv("REQUIRE_EMAIL_CODE", "auto").strip().lower()
+    SHORT_SESSION_HOURS: int = int(os.getenv("SHORT_SESSION_HOURS", "12"))     # "meni eslab qol" belgilanmaganda
     CODE_RESEND_SEC: int = int(os.getenv("CODE_RESEND_SEC", "60"))
 
-    PUBLIC_URL: str = os.getenv("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+    PUBLIC_URL: str = (os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:8000").rstrip("/")
 
     # Email: SMTP yoki Gmail ko'prigi (Google Apps Script). Berilmasa — dev/demo'da kod javobda qaytariladi
     SMTP_HOST: str = os.getenv("SMTP_HOST", "")
@@ -82,6 +95,15 @@ class Settings:
         # Test to'lov va "kod javobda" rejimi faqat dev/demo'da; productionda hech qachon yoqilmaydi
         self.DEV_CODES: bool = not prod and _bool("DEV_CODES", True)
         self.PAYMENT_TEST_MODE: bool = _bool("PAYMENT_TEST_MODE", not prod) if not prod else (self.DEMO_MODE and _bool("PAYMENT_TEST_MODE", False))
+
+    @property
+    def demo_login(self) -> bool:
+        """Kirish sahifasidagi tayyor demo tugmalar: faqat lokalda."""
+        return self.DEMO_MODE and self.ENV != "production"
+
+    @property
+    def email_code_required(self) -> bool:
+        return self.REQUIRE_EMAIL_CODE == "1" or (self.REQUIRE_EMAIL_CODE != "0" and self.email_enabled)
 
     @property
     def email_enabled(self) -> bool:

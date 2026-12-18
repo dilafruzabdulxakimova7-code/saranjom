@@ -1,0 +1,55 @@
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const BASE = process.env.BASE || 'http://localhost:8765';       // service workers need a secure context: localhost counts
+const results = [];
+const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${extra}`); };
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('lang', 'en'); } catch (e) { /* ignore */ } document.cookie = 'lang=en; path=/'; });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE}/#/`);
+  await page.waitForSelector('.hero2');
+  await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => true), null, { timeout: 15000 });
+  await page.reload();
+  await page.waitForSelector('.hero2');
+  check('service worker controls the page', await page.evaluate(() => !!navigator.serviceWorker.controller));
+  const cdp = await ctx.newCDPSession(page);
+  const inst = await cdp.send('Page.getInstallabilityErrors');
+  check('Chrome finds no installability errors', inst.installabilityErrors.length === 0, JSON.stringify(inst.installabilityErrors));
+  const man = await cdp.send('Page.getAppManifest');
+  check('manifest parses without errors', !man.errors.length && !!man.url, JSON.stringify(man.errors));
+  const cached = await page.evaluate(async () => { const out = {}; for (const k of await caches.keys()) out[k] = (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname); return out; });
+  const shell = Object.entries(cached).find(([k]) => k.includes('shell'))[1];
+  check('app shell is precached (28+ files incl. every view module)', shell.length >= 28 && shell.includes('/js/views-progress.js') && shell.includes('/offline.html'), String(shell.length));
+  // sign in, browse a few private pages, then confirm nothing private reached the caches
+  await page.goto(`${BASE}/#/login`);
+  await page.waitForSelector('form[data-form="login"]');
+  await page.fill('input[name="login"]', 'malika@saranjom.uz');
+  await page.fill('input[name="password"]', 'Saranjom-2026');
+  await page.click('form[data-form="login"] button[type="submit"]');
+  await page.waitForFunction(() => location.hash.startsWith('#/customer'));
+  await page.goto(`${BASE}/#/customer/bookings`);
+  await page.waitForSelector('.card.row-card');
+  await page.goto(`${BASE}/#/account`);
+  await page.waitForSelector('.pwa-card');
+  check('account page offers the install card', true);
+  const all = await page.evaluate(async () => { const urls = []; for (const k of await caches.keys()) urls.push(...(await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)); return urls; });
+  check('no API response (personal data) is cached', !all.some((u) => u.startsWith('/api/')), all.filter((u) => u.startsWith('/api/')).join(','));
+  // offline: reload must still boot and say so clearly
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('.offline-screen', { timeout: 10000 });
+  const txt = await page.locator('.offline-screen').textContent();
+  console.log('DEBUG', JSON.stringify(txt.slice(0, 80)), await page.evaluate(() => [navigator.onLine, document.getElementById('net').hidden, document.getElementById('net').textContent]));
+  check('offline: the app opens and shows a clear message (not a logged-out site)', /No internet/.test(txt) && (await page.locator('#net:not([hidden])').count()) === 1);
+  await ctx.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.reload();
+  await page.waitForSelector('#main h1, #main h2', { timeout: 10000 });
+  check('back online: normal pages load again', (await page.locator('.offline-screen').count()) === 0);
+  check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 200));
+  await browser.close();
+  console.log(`${results.filter(Boolean).length}/${results.length} passed`);
+})();

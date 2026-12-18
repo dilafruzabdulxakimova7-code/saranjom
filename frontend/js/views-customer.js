@@ -1,16 +1,38 @@
 // Mijoz kabineti: panel, buyurtmalar, buyurtma tafsiloti, manzillar.
 import { act, forms, inputs, refresh } from './bus.js';
-import { HOME, ApiError, closeModal, confirmBox, del, fmtDate, fmtMin, formData, get, go, html, loc, loadCatalog, modal, money, post, put, stars, state, statusBadge, svcIcon, t, toast, PAY, PAYSTATE } from './core.js';
-import { bookingRow, empty, extrasText, timeline } from './views-shared.js';
+import { icon, HOME, ApiError, closeModal, confirmBox, del, fmtDate, fmtMin, formData, get, go, html, loc, loadCatalog, modal, money, post, put, stars, state, statusBadge, svcIcon, t, toast, PAY, PAYSTATE } from './core.js';
+import { banner, bookingRow, empty, extrasText, favButton, timeline } from './views-shared.js';
 import { quoteTable } from './views-public.js';
+import { etaText, liveCard, photosCard, tracker, watch } from './views-progress.js';
+import { monthlyChart, photo, ring } from './ui.js';
+import { servicePhoto } from './views-home.js';
+
+const setupSteps = (s, d) => [
+  ['pin', t("Manzil qo'shing"), s.addresses > 0, '/customer/addresses'], ['plus', t('Birinchi buyurtmani bering'), s.bookings > 0, '/order'],
+  ['heart', t('Sevimli xizmatni belgilang'), s.favorites > 0, '/services'], ['star', t('Ishni baholang'), s.reviews > 0, d.to_review[0] ? `/customer/bookings/${d.to_review[0].id}` : '/customer/bookings?g=past'],
+  ['key', t('Passkey bilan xavfsiz kirishni yoqing'), s.passkeys > 0, '/account'],
+];
+const setupCard = (steps) => {
+  const done = steps.filter((x) => x[2]).length;
+  if (done === steps.length) return '';
+  return html`<div class="card setup" data-reveal><div class="live-head"><div><h3>${t('Boshlash yo\'riqnomasi')}</h3><small>${t('{done} / {total} qadam bajarildi', { done, total: steps.length })}</small></div>${ring((done / steps.length) * 100, `${done}/${steps.length}`, 64)}</div>
+    <ul class="setup-list">${steps.map(([ic, text, ok, href]) => html`<li class="${ok ? 'ok' : ''}"><a href="#${href}"><span class="s-ic">${icon(ok ? 'check' : ic, 16)}</span><span>${text}</span></a></li>`)}</ul></div>`;
+};
 
 async function dashboard() {
-  const d = await get('/api/customer/dashboard');
-  const c = d.counts;
-  return { title: t('Bosh sahifa'), html: html`<div class="row between wrap"><h1>${t('Salom')}, ${state.user.full_name.split(' ')[0]}!</h1><a class="btn" href="#/order">+ ${t('Yangi buyurtma')}</a></div>
+  const [d, cat, favs] = await Promise.all([get('/api/customer/dashboard'), loadCatalog(), get('/api/favorites')]);
+  const c = d.counts, liked = new Set(favs.items);
+  const services = [...cat.services].sort((a, b) => liked.has(b.id) - liked.has(a.id));      // sevimlilar birinchi
+  return { title: t('Bosh sahifa'), mount: () => d.live && watch(d.live, 'customer'), html: html`${banner('customer', `${t('Salom')}, ${state.user.full_name.split(' ')[0]}!`, t("Uyingiz ozoda. Vaqtingiz o'zingizniki."), html`<a class="btn" href="#/order">+ ${t('Yangi buyurtma')}</a>`)}
+    ${d.live ? html`<h2 class="first">${t('Hozir bajarilmoqda')}: ${loc(d.live, 'service_name')}</h2>${tracker(d.live)}${liveCard(d.live, 'customer')}<p><a class="btn ghost sm" href="#/customer/bookings/${d.live.id}">${t('Batafsil')} →</a></p>` : ''}
     <div class="kpis"><div class="kpi"><b>${c.active}</b><span>${t('Faol buyurtmalar')}</span></div><div class="kpi"><b>${c.completed}</b><span>${t('Bajarilgan')}</span></div><div class="kpi"><b>${money(c.spent)}</b><span>${t('Jami sarflangan')}</span></div></div>
-    ${d.next ? html`<h2>${t('Eng yaqin buyurtma')}</h2>${bookingRow(d.next, `/customer/bookings/${d.next.id}`, d.next.cleaner ? `🧹 ${d.next.cleaner.full_name}` : t('Tozalovchi qidirilmoqda...'))}` : html`<div class="card cta-mini"><p>${t("Faol buyurtma yo'q. Uyni tozalatamizmi?")}</p><a class="btn" href="#/order">${t('Buyurtma berish')}</a></div>`}
-    ${d.to_review.length ? html`<h2>${t('Baho kutayotgan ishlar')}</h2>${d.to_review.map((b) => bookingRow(b, `/customer/bookings/${b.id}`, t('Baho bering')))}` : ''}` };
+    <div class="grid two-col"><div>
+      ${d.next ? html`<h2 class="first">${t('Eng yaqin buyurtma')}</h2>${bookingRow(d.next, `/customer/bookings/${d.next.id}`, d.next.cleaner ? `🧹 ${d.next.cleaner.full_name}` : t('Tozalovchi qidirilmoqda...'))}<p class="eta-line">${icon('clock', 16)} ${t('Boshlanishiga')}: <b data-eta="${d.next.scheduled_at}">${etaText(d.next.scheduled_at)}</b></p>` : d.live ? '' : html`<div class="card cta-mini"><p>${t("Faol buyurtma yo'q. Uyni tozalatamizmi?")}</p><a class="btn" href="#/order">${t('Buyurtma berish')}</a></div>`}
+      ${d.to_review.length ? html`<h2>${t('Baho kutayotgan ishlar')}</h2>${d.to_review.map((b) => bookingRow(b, `/customer/bookings/${b.id}`, t('Baho bering')))}` : ''}
+      ${d.last_completed ? html`<div class="card rebook" data-reveal><div><small>${t('Oxirgi buyurtmani takrorlash')}</small><b>${loc(d.last_completed, 'service_name')}</b><small>${fmtDate(d.last_completed.scheduled_at)}</small></div><button class="btn" data-act="rebook" data-id="${d.last_completed.id}">${icon('repeat', 18)} ${t('Qayta buyurtma')}</button></div>` : ''}
+    </div><div>${setupCard(setupSteps(d.setup, d))}${monthlyChart(t('Oylik xarajat'), d.monthly)}</div></div>
+    <h2>${t('Tez buyurtma')}</h2><p class="muted">${t("Yurakcha bosilgan xizmatlar birinchi turadi.")}</p>
+    <div class="grid qgrid">${services.map((s) => html`<div class="qtile" data-reveal>${favButton(s, liked.has(s.id))}<a href="#/order?service=${s.id}"><div class="qtile-img">${photo(servicePhoto(s), '', { sizes: '(min-width: 900px) 20vw, 45vw' })}</div><b>${loc(s)}</b><small>${t('{price}dan', { price: money(s.base_price + s.price_per_room + s.price_per_bathroom) })}</small></a></div>`)}</div>` };
 }
 
 async function bookings({ query }) {
@@ -36,7 +58,9 @@ async function bookingDetail({ params }) {
   const q = { total: b.price_total, lines: b.price_breakdown };
   return { title: `№${b.id}`, html: html`<div class="row gap"><a class="btn ghost sm" href="#/customer/bookings">← ${t('Orqaga')}</a></div>
     <div class="row between wrap"><h1>№${b.id} · ${loc(b, 'service_name')}</h1>${statusBadge(b.status)}</div>
+    ${tracker(b)}
     <div class="grid two-col"><div>
+      ${liveCard(b, 'customer')}${photosCard(b, 'customer')}
       <div class="card">${detailTable(b)}</div>
       ${b.status === 'completed' ? reviewBlock(b) : ''}
       <div class="card"><h3>${t('Narx')}</h3>${quoteTable(q, cat.extras)}</div></div>
@@ -46,11 +70,13 @@ async function bookingDetail({ params }) {
       <div class="card"><h3>${t('Holat tarixi')}</h3>${timeline(b.events)}</div>
       <div class="row gap wrap">
         ${b.status === 'completed' && !b.confirmed_at ? html`<button class="btn" data-act="confirm-work" data-id="${b.id}">✓ ${t('Ish yaxshi bajarildi')}</button>` : ''}
+        ${['completed', 'cancelled'].includes(b.status) ? html`<button class="btn ghost" data-act="rebook" data-id="${b.id}">${icon('repeat', 18)} ${t('Qayta buyurtma')}</button>` : ''}
+        ${b.status !== 'cancelled' && b.status !== 'pending' ? html`<button class="btn ghost" data-act="receipt-open" data-id="${b.id}">${icon('print', 18)} ${t('Chek')}</button>` : ''}
         ${canCancel ? html`<button class="btn ghost danger-t" data-act="cancel-open" data-id="${b.id}" data-status="${b.status}" data-when="${b.scheduled_at}" data-paid="${b.payment_status}" data-method="${b.payment_method}">${t('Bekor qilish')}</button>` : ''}
         ${b.cleaner && !b.complaint ? html`<button class="btn ghost" data-act="complain-open" data-id="${b.id}">⚑ ${t('Shikoyat')}</button>` : ''}
         ${b.complaint ? html`<span class="badge">${t('Shikoyat')}: ${t({ open: 'ochiq', in_review: "ko'rib chiqilmoqda", resolved: 'hal qilindi', rejected: 'rad etildi' }[b.complaint.status])}</span>` : ''}
       </div>
-      ${b.complaint?.resolution ? html`<div class="card"><b>${t('Administrator qarori')}:</b> ${b.complaint.resolution}</div>` : ''}</div></div>` };
+      ${b.complaint?.resolution ? html`<div class="card"><b>${t('Administrator qarori')}:</b> ${b.complaint.resolution}</div>` : ''}</div></div>`, mount: () => watch(b, 'customer') };
 }
 
 const reviewBlock = (b) => b.review ? html`<div class="card"><h3>${t('Sizning bahoyingiz')}</h3><div class="stars">${stars(b.review.rating)}</div>${b.review.comment ? html`<p>${b.review.comment}</p>` : ''}</div>`

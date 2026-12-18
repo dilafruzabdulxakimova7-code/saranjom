@@ -19,8 +19,9 @@ from .config import settings
 
 log = logging.getLogger("saranjom.persist")
 _lock = threading.Lock()
-_state = {"sig": None, "last_ok": None, "last_error": None, "uploads": 0}
+_state = {"sig": None, "last_ok": None, "last_error": None, "uploads": 0, "ready": False}     # ready: tiklash muvaffaqiyatli
 _stop = threading.Event()
+RETRY_DELAYS = (2, 5)      # tiklash muvaffaqiyatsiz bo'lsa qayta urinishlar orasidagi soniyalar
 
 
 def enabled() -> bool:
@@ -63,36 +64,71 @@ def upload(key: str, content: bytes, ctype: str = "application/octet-stream") ->
     _req("POST", f"object/{_bucket()}/{urllib.parse.quote(key)}", content, ctype, {"x-upsert": "true"}, timeout=120)
 
 
+def remove(key: str) -> None:
+    try:
+        _req("DELETE", f"object/{_bucket()}/{urllib.parse.quote(key)}")
+    except urllib.error.HTTPError as e:
+        if not _is_missing(e):
+            raise
+
+
+def _is_missing(e: urllib.error.HTTPError) -> bool:
+    """Obyekt yo'qmi? Supabase buni 404 yoki ichida "not_found" bo'lgan 400 bilan bildiradi; boshqa 400 — xato."""
+    if e.code == 404:
+        return True
+    if e.code != 400:
+        return False
+    try:
+        body = json.loads(e.read() or b"{}")
+    except ValueError:
+        return False
+    return str(body.get("statusCode")) == "404" or body.get("error") == "not_found"
+
+
 def download(key: str) -> bytes | None:
     try:
         return _req("GET", f"object/{_bucket()}/{urllib.parse.quote(key)}", timeout=120)
     except urllib.error.HTTPError as e:
-        if e.code in (400, 404):
+        if _is_missing(e):
             return None
         raise
 
 
+def _restore_once() -> None:
+    ensure_bucket()
+    data = download("db/app.db")
+    if data is None:
+        log.info("Supabase'da baza nusxasi yo'q — yangi baza bilan boshlanadi")
+        return
+    if not data.startswith(b"SQLite format 3\x00"):
+        raise ValueError("yuklab olingan fayl SQLite bazasi emas")
+    tmp = settings.DB_PATH.with_suffix(".restore")
+    tmp.write_bytes(data)
+    for ext in ("", "-wal", "-shm"):
+        Path(str(settings.DB_PATH) + ext).unlink(missing_ok=True)
+    tmp.replace(settings.DB_PATH)
+    log.info("Baza Supabase'dan tiklandi (%d KB)", len(data) // 1024)
+
+
 def restore() -> None:
-    """Server yonishida: bazani tiklash (bazaga hali hech kim ulanmagan payt)."""
+    """Server yonishida: bazani tiklash (bazaga hali hech kim ulanmagan payt).
+
+    Tiklab bo'lmasa server ISHGA TUSHMAYDI: aks holda bo'sh baza yagona zaxira ustiga yozilib ketardi.
+    Render bunday holda qayta ishga tushiradi (yangi deploy'da eski nusxa ishlab turaveradi)."""
     if not enabled():
         return
-    try:
-        ensure_bucket()
-        data = download("db/app.db")
-        if data:
-            tmp = settings.DB_PATH.with_suffix(".restore")
-            tmp.write_bytes(data)
-            for ext in ("", "-wal", "-shm"):
-                Path(str(settings.DB_PATH) + ext).unlink(missing_ok=True)
-            tmp.replace(settings.DB_PATH)
-            log.info("Baza Supabase'dan tiklandi (%d KB)", len(data) // 1024)
-        else:
-            log.info("Supabase'da baza nusxasi yo'q — yangi baza bilan boshlanadi")
-        _state["sig"] = _db_signature()
-        _state["last_ok"] = time.time()
-    except Exception as e:  # noqa: BLE001 — tarmoq xatosi serverni to'xtatmasin
-        _state["last_error"] = str(e)
-        log.exception("Supabase'dan tiklashda xato")
+    for delay in (0, *RETRY_DELAYS):
+        time.sleep(delay)
+        try:
+            _restore_once()
+        except Exception as e:  # noqa: BLE001
+            _state["last_error"] = type(e).__name__
+            log.warning("Supabase'dan tiklashda xato: %s", type(e).__name__)
+            continue
+        _state.update(sig=_db_signature(), last_ok=time.time(), last_error=None, ready=True)
+        return
+    raise RuntimeError("Supabase'dan bazani tiklab bo'lmadi: zaxira saqlanishi uchun server ishga tushirilmadi. "
+                       "SUPABASE_URL, SUPABASE_SERVICE_KEY va bucket nomini tekshiring.")
 
 
 def _db_signature():
@@ -106,7 +142,7 @@ def _db_signature():
 
 
 def backup_now(force: bool = False) -> bool:
-    if not enabled():
+    if not enabled() or not _state["ready"]:
         return False
     with _lock:
         try:

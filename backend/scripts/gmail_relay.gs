@@ -6,7 +6,7 @@
  * 4) Web app URL (.../exec) > Render EMAIL_RELAY_URL; TOKEN > Render EMAIL_RELAY_TOKEN
  * Kodni o'zgartirsangiz: Deploy > Manage deployments > Edit > New version.
  */
-const TOKEN = "BU-YERGA-UZUN-MAXFIY-SOZ-YOZING";
+const TOKEN = "BU yerga kodni yozing";
 
 function doPost(e) {
   try {

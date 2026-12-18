@@ -1,5 +1,7 @@
 """Frontend tekshiruvlari: barcha t('...') matnlarining ruscha tarjimasi bor, barcha fayllar mavjud, importlar to'g'ri."""
 import json
+
+import pytest
 import re
 from pathlib import Path
 
@@ -7,16 +9,17 @@ JS = Path(__file__).resolve().parents[2] / "frontend" / "js"
 LIT = re.compile(r"""\bt\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`]*)`)""")
 
 
-def _ru() -> dict:
-    src = (JS / "i18n-ru.js").read_text(encoding="utf-8")
+def _dictionary(code: str) -> dict:
+    src = (JS / f"i18n-{code}.js").read_text(encoding="utf-8")
     return json.loads(src[src.index("{"): src.rindex("}") + 1])
 
 
-def test_every_t_literal_has_russian():
-    ru = _ru()
+@pytest.mark.parametrize("code", ["ru", "en"])
+def test_every_t_literal_is_translated(code):
+    ru = _dictionary(code)
     missing = set()
     for f in JS.glob("*.js"):
-        if f.name == "i18n-ru.js":
+        if f.name.startswith("i18n-"):
             continue
         for m in LIT.finditer(f.read_text(encoding="utf-8")):
             key = (m.group(1) or m.group(2) or m.group(3)).replace("\\'", "'").replace('\\"', '"')

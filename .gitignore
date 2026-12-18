@@ -21,3 +21,6 @@ node_modules/
 _nusxa_*/
 backups/
 .DS_Store
+
+# E2E skrinshotlari
+e2e/out/

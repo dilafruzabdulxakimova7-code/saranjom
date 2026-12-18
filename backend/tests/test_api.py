@@ -377,7 +377,7 @@ def test_public_endpoints_hide_private_data():
     cat = c.get("/api/catalog")
     assert cat.status_code == 200 and cat.json()["services"] and "commission" not in cat.json()["settings"]
     for it in c.get("/api/public/cleaners").json()["items"]:
-        assert set(it) <= {"name", "experience_years", "bio", "rating", "rating_count", "completed"}
+        assert set(it) <= {"name", "experience_years", "bio", "rating", "rating_count", "completed", "level"}
     assert c.post("/api/contact", headers=H, json={"name": "Ali", "contact": "+998901112233", "message": "Narx haqida savol"}).status_code == 201
 
 

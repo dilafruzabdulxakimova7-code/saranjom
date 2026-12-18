@@ -1,0 +1,32 @@
+# Ma’lum kamchiliklar va bajarilmagan ishlar
+
+Hammasi halol, “tayyor” deb ko‘rsatilmagan.
+
+## Bajarilmagan funksiyalar
+| Nima | Sabab / nima kerak |
+|---|---|
+| **Google orqali kirish** | Egasi Google Cloud’da OAuth client ID ochishi kerak (tashqi hisob). Kalit chatga yuborilmaydi; tugma ko‘rsatilmaydi. |
+| **SMS kod va faqat telefon bilan ro‘yxatdan o‘tish** | Pullik SMS provayder va sxema o‘zgarishi kerak. Hozir email majburiy, telefon ixtiyoriy; email kodi sozlangan bo‘lsa so‘raladi. |
+| **Push-bildirishnomalar** | VAPID kalitlari (maxfiy kalit serverda) va obuna jadvali kerak. Hozir bildirishnomalar ilova ichida (har 30 soniyada yangilanadi). `docs/PWA_REPORT.md`. |
+| **Onlayn karta to‘lovi** | Haqiqiy to‘lov provayderi ulanmagan; “Sinov karta” faqat demo rejimda. Jonli sayt naqd pul bilan ishlaydi. |
+| **Promo-kod / bonus ballar** | Rejalashtirilmadi: pul hisobiga (komissiya, tozalovchi ulushi) tegadi, alohida qaror va test talab qiladi. |
+| **Takrorlanuvchi buyurtmalar (obuna)** | Qayta buyurtma bir bosish bilan bor, avtomatik takrorlanish yo‘q. |
+
+## Sinalmagan
+- **Haqiqiy telefon va brauzerlar:** Safari, Firefox, Android Chrome, iOS’da PWA o‘rnatish — sinalmagan (faqat Chromium + o‘lcham emulyatsiyasi).
+- **Passkey haqiqiy qurilmada** (Face ID, Touch ID, Android barmoq izi, Windows Hello): sinalmagan; Chromium virtual autentifikatori bilan sinalgan. Jonli saytda HTTPS va to‘g‘ri `PUBLIC_URL` kerak, domen o‘zgarsa passkeylar qayta qo‘shiladi.
+- **Docker image yig‘ilishi, Render va Supabase (surat/hujjat yuklash), email relay** — jonli muhit sinalmagan. Supabase Storage’ga surat yuklash hujjatlar bilan bir xil kod yo‘li, lekin jonli sinovdan o‘tmagan.
+- **Yuklama sinovi** (ko‘p foydalanuvchi bir vaqtda) o‘tkazilmagan; SQLite bitta serverga mo‘ljallangan.
+- **Ekran o‘quvchi** (NVDA, VoiceOver) bilan qo‘lda tekshirilmagan: ARIA, belgilar, fokus avtomatik tekshirilgan (kontrast, nom, h1), lekin eshitib ko‘rilmagan.
+
+## Ma’lum cheklovlar
+- Foydalanuvchi yozgan matnlar (sharh, izoh, tozalovchi haqida) tarjima qilinmaydi; demo sharhlar o‘zbekcha.
+- Bosh sahifadagi “oldin/keyin” rasmlari — namunaviy stok suratlar (sahifada shunday yozilgan); haqiqiy buyurtma suratlari tozalovchi tomonidan yuklanadi.
+- Brauzer tili “en” bo‘lsa ham sayt o‘zbekcha ochiladi (inglizcha — tanlov bilan); rus tili brauzer bo‘yicha avtomatik.
+- Tahlil sahifasida davr ishning rejalashtirilgan sanasi bo‘yicha (to‘lov sanasi emas). Oldingi davr ma’lumoti bo‘lmasa foiz o‘zgarishi ko‘rsatilmaydi.
+- Bosh sahifadagi diagramma raqamlarida kichik qiymatlar jadvalda (ekran o‘quvchi uchun) va ustiga kelganda ko‘rinadi.
+- `docs/SECURITY_AUDIT.md` dagi ochiq masalalar (O-01…O-11): IP bo‘yicha cheklovni aylanib o‘tish, email tasdiqlash sozlamasi va h.k.
+- Ro‘yxatdan o‘tish uchun jonli saytda email relay ishlamasa va `REQUIRE_EMAIL_CODE` o‘zgarmagan bo‘lsa, hech kim ro‘yxatdan o‘ta olmaydi — Render’da `REQUIRE_EMAIL_CODE=0`.
+
+## Egasi bajarishi kerak
+Eng muhimi `docs/SECURITY_AUDIT.md` boshidagi ro‘yxat (demo akkauntlarni bloklash, `ADMIN_EMAILS`, `SEED_DEMO=0`). Kod GitHub’ga push qilinmagan va Render’ga joylanmagan — jonli sayt hali eski holatda.
