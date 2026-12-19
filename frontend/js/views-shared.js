@@ -69,7 +69,7 @@ act['passkey-delete'] = async (el) => {
 
 export const EVENTS = {
   created: 'Buyurtma yaratildi', accepted: 'Tozalovchi qabul qildi', released: 'Tozalovchi voz kechdi', started: 'Ish boshlandi', completed: 'Ish yakunlandi',
-  confirmed: 'Mijoz tasdiqladi', cancelled: 'Bekor qilindi', cancelled_late: 'Kech bekor qilindi', expired: 'Muddati o\'tdi', assigned: 'Administrator tayinladi', unassigned: 'Tozalovchi olib tashlandi',
+  confirmed: 'Mijoz tasdiqladi', on_way: "Tozalovchi yo'lga chiqdi", cancelled: 'Bekor qilindi', cancelled_late: 'Kech bekor qilindi', expired: 'Muddati o\'tdi', assigned: 'Administrator tayinladi', unassigned: 'Tozalovchi olib tashlandi',
 };
 export const timeline = (events) => html`<ul class="timeline">${events.map((e) => html`<li><b>${t(EVENTS[e.type] || e.type)}</b><small>${fmtStamp(e.created_at)}</small>${e.note ? html`<p>${e.note}</p>` : ''}</li>`)}</ul>`;
 export const bookingRow = (b, href, who = '') => html`<a class="card row-card" href="#${href}"><div><b>№${b.id} · ${loc(b, 'service_name')}</b><small>${fmtDate(b.scheduled_at)} · ${loc(b, 'area_name')}</small>${who ? html`<small>${who}</small>` : ''}${b.status === 'in_progress' && b.progress?.total ? html`<span class="mini-bar" role="img" aria-label="${b.progress.done}/${b.progress.total}"><i style="width:${Math.round((b.progress.done / b.progress.total) * 100)}%"></i></span>` : ''}</div><div class="right">${statusBadge(b.status)}${b.price_total != null ? html`<b>${money(b.price_total)}</b>` : b.price != null ? html`<b>${money(b.price)}</b>` : ''}</div></a>`;
@@ -89,6 +89,8 @@ const NOTIF = {
   message_new: (p) => t('№{number}: {sender} xabar yozdi', p), complaint_new: (p) => t('№{number} bo\'yicha yangi shikoyat', p),
   complaint_update: (p) => t('№{number} bo\'yicha shikoyat holati: {status}', { number: p.number, status: t({ in_review: "ko'rib chiqilmoqda", resolved: 'hal qilindi', rejected: 'rad etildi' }[p.status] || p.status) }),
   contact_new: (p) => t('Yangi xabar: {name}', p),
+  cleaner_on_way: (p) => t("№{number}: {cleaner} yo'lga chiqdi. Xaritada kuzating", p),
+  settlement_recorded: (p) => t('Hisob-kitob qayd etildi: {amount}', { amount: money(p.amount) }),
 };
 async function notifications() {
   const r = await get('/api/notifications');

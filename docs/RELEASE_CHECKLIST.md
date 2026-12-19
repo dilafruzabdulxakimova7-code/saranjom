@@ -36,10 +36,13 @@ Admin panelida **Sozlamalar → Tizim va xavfsizlik** sahifasi quyidagi punktlar
 - [ ] **Komissiya:** foiz (jonli misol ko‘rsatiladi). **Mavjud buyurtmalar o‘z komissiyasini saqlaydi** — o‘zgarish faqat yangilariga ta’sir qiladi.
 - [ ] **Kontent:** “Shartlar” va “Maxfiylik” matnlari — bu **yuridik matn**: shablon matnni yuristga ko‘rsatib, o‘zingiznikiga almashtiring. Ilova ichidagi standart matn faqat namuna.
 - [ ] **Katalog:** xizmatlar, hududlar, qo‘shimchalar narxlari.
+- [ ] **Shartnomalar:** kompaniya nomi, STIR, manzil, direktor, hisob raqami; matnlarni yuristga ko‘rsating. “Qabul qilmagan tozalovchi ish ololmasin”ni yoqish — sizning qaroringiz (yoqilsa, avval tozalovchilarni ogohlantiring).
+- [ ] **Xarita:** OpenStreetMap fonini yoqiq qoldirish yoki o‘chirish (ochiq server og‘ir tijoriy yuklamaga mo‘ljallanmagan); joylashuvni kuzatish kerakmi.
 
 ## 4. Brauzer va qurilmalar (men tekshira olmaganlar)
 - [ ] Haqiqiy telefonlarda (iPhone Safari, Android Chrome): ilovani o‘rnatish (`/app` sahifasi yo‘riqnomasi), pastki menyu, bo‘limlar oynasi, klaviatura ochilganda forma.
 - [ ] Firefox va Safari’da bosh sahifa, kirish, buyurtma.
+- [ ] **Joylashuv** haqiqiy telefonda (HTTPS): ruxsat so‘rovi, mijoz xaritasida harakat, “To‘xtatish”, ekran o‘chganda xulqi.
 - [ ] **Passkey:** haqiqiy Face ID / barmoq izi / Windows Hello bilan qo‘shish va kirish (HTTPS’da). Virtual autentifikator bilan sinalgan, haqiqiy qurilmada — yo‘q.
 - [ ] Ekran o‘quvchi (NVDA / VoiceOver) bilan asosiy yo‘l.
 
@@ -65,5 +68,5 @@ Sozlamalar → Tizim va xavfsizlik sahifasida joriy qiymat ko‘rinadi.
 ## 8. Qaytarish rejasi
 Render → Deploys → oldingi deploy → Rollback. Baza uchun: 0-banddagi zaxira. Yangi ustunlar eski kodni buzmaydi (faqat qo‘shilgan).
 
-## Hozirgi sinov natijasi (2026-12-19, lokal)
-`pytest`: **235 o‘tdi** · Brauzer: settings 35/35, drawers 28/28, palette 11/11, wizard 10/10, passkey 13/13, pwa 9/9, dashboards 38/38, applicant 16/16, progress 20/20, auth 40/40 · Tezlik: LCP 340–680 ms, CLS 0.000. Aniq jadval: `docs/QA_FINAL_REPORT.md`.
+## Hozirgi sinov natijasi (2026-12-20, lokal)
+`pytest`: **277 o‘tdi** · Brauzer: tracking 15/15, sidebar 42/42, settings 35/35, drawers 28/28, palette 11/11, wizard 10/10, passkey 13/13, pwa 9/9, dashboards 38/38, applicant 16/16, progress 20/20, auth 40/40 · Maket (`layout-audit.js`): 1656 sahifa ko‘rinishi, 0 topilma · Tezlik: LCP 220–370 ms, CLS 0.000. Tafsilot: `docs/QA_FINAL_REPORT.md`.

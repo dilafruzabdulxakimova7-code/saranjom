@@ -38,8 +38,8 @@ async def create_address(request: Request):
             raise HTTPException(422, tr("Hudud topilmadi yoki faol emas"))
         if db.execute("SELECT COUNT(*) FROM addresses WHERE user_id = ?", (user["id"],)).fetchone()[0] >= 10:
             raise HTTPException(409, tr("Ko'pi bilan 10 ta manzil saqlash mumkin"))
-        cur = db.execute("INSERT INTO addresses (user_id, label, area_id, street, apartment, notes) VALUES (?, ?, ?, ?, ?, ?)",
-                         (user["id"], data.label, data.area_id, data.street, data.apartment, data.notes))
+        cur = db.execute("INSERT INTO addresses (user_id, label, area_id, street, apartment, notes, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         (user["id"], data.label, data.area_id, data.street, data.apartment, data.notes, data.lat, data.lng))
         item = next(a for a in _addr_rows(db, user["id"]) if a["id"] == cur.lastrowid)
     return ok({"item": item}, 201)
 
@@ -53,8 +53,8 @@ async def update_address(request: Request):
             raise HTTPException(404, tr("Manzil topilmadi"))
         if not db.execute("SELECT 1 FROM areas WHERE id = ? AND is_active = 1", (data.area_id,)).fetchone():
             raise HTTPException(422, tr("Hudud topilmadi yoki faol emas"))
-        db.execute("UPDATE addresses SET label = ?, area_id = ?, street = ?, apartment = ?, notes = ? WHERE id = ?",
-                   (data.label, data.area_id, data.street, data.apartment, data.notes, path_int(request)))
+        db.execute("UPDATE addresses SET label = ?, area_id = ?, street = ?, apartment = ?, notes = ?, lat = ?, lng = ? WHERE id = ?",
+                   (data.label, data.area_id, data.street, data.apartment, data.notes, data.lat, data.lng, path_int(request)))
     return ok()
 
 
@@ -328,6 +328,10 @@ async def export_data(request: Request):
             "devices": rows(db.execute("SELECT user_agent, ip, created_at, last_seen FROM sessions WHERE user_id = ? AND revoked_at IS NULL", (user["id"],))),
             "passkeys": rows(db.execute("SELECT name, created_at, last_used_at FROM passkeys WHERE user_id = ?", (user["id"],))),
             "notifications_total": db.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ?", (user["id"],)).fetchone()[0],
+            "payments": rows(db.execute("SELECT p.booking_id, p.provider, p.amount, p.status, p.created_at FROM payments p JOIN bookings b ON b.id = p.booking_id "
+                                        "WHERE b.customer_id = ? ORDER BY p.id", (user["id"],))),
+            "settlements": rows(db.execute("SELECT amount, method, note, created_at FROM settlements WHERE cleaner_id = ? ORDER BY id", (user["id"],))),
+            "agreements": rows(db.execute("SELECT kind, version, full_name, accepted_at, ip FROM agreements WHERE user_id = ? ORDER BY id", (user["id"],))),
         }
     return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json", headers={"content-disposition": f'attachment; filename="saranjom-data-{user["id"]}.json"'})
 

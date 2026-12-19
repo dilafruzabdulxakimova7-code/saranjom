@@ -6,13 +6,13 @@ Til: **o'zbekcha / ruscha**, telefonga mos (PWA). Demo ma'lumotlar bilan keladi.
 **Texnologiyalar:** Python 3.12 · Starlette + Uvicorn · SQLite (Supabase Storage'ga zaxira) · vanilla JS (SPA) · Docker · Render · Supabase · GitHub.
 
 ## Imkoniyatlar
-- **Mijoz:** rasmli 4 bosqichli buyurtma ustasi (narx darhol, sana/vaqt tugmalari), **jonli kuzatuv** (holat chizig‘i, tozalash ro‘yxati, oldin/keyin suratlari), chek (chop etish), qayta buyurtma, manzillar, bekor qilish (50% qaytarish qoidasi), baho, shikoyat, chat, boshlash yo‘riqnomasi, oylik xarajat.
-- **Tozalovchi:** ariza va hujjat yuklash → administrator tasdiqlaydi → hududdagi takliflar → qabul qilish (ikki kishi bossa faqat bittasi yutadi) → boshlash, **tozalash ro‘yxatini belgilash va surat yuklash**, yakunlash; haftalik **jadval**, **daromad** tahlili, **daraja** (Yangi → Brilliant), sharhlar va baholar taqsimoti.
-- **Administrator:** panel (harakat talab qiladigan ishlar, so‘nggi voqealar), **tahlil** (talab xaritasi, voronka, reyting, davrlar solishtiruvi), CSV hisobot, buyurtmalar (tozalovchi tayinlash), foydalanuvchilar, arizalar va hujjatlar, katalog (xizmat/qo‘shimcha/tuman, uch tilda), sozlamalar, sharhlar, shikoyatlar, to‘lovlar, audit jurnali.
+- **Mijoz:** rasmli 4 bosqichli buyurtma ustasi (narx darhol, sana/vaqt tugmalari), **jonli kuzatuv** (holat chizig‘i, tozalash ro‘yxati, oldin/keyin suratlari), chek (chop etish), qayta buyurtma, manzillar (xaritada nuqta), **tozalovchini xaritada kuzatish**, to‘lovlar tarixi, shartnoma va dalolatnoma, bekor qilish (shartnomadagi shartlar bo‘yicha), baho, shikoyat, chat, boshlash yo‘riqnomasi, oylik xarajat.
+- **Tozalovchi:** ariza va hujjat yuklash → administrator tasdiqlaydi → hududdagi takliflar → qabul qilish (ikki kishi bossa faqat bittasi yutadi) → boshlash, **tozalash ro‘yxatini belgilash va surat yuklash**, yakunlash; haftalik **jadval**, **daromad** tahlili, **daraja** (Yangi → Brilliant), sharhlar va baholar taqsimoti, yo‘lda **joylashuv ulashish**, platforma bilan **hisob-kitob**, hamkorlik shartnomasi.
+- **Administrator:** panel (harakat talab qiladigan ishlar, so‘nggi voqealar), **tahlil** (talab xaritasi, voronka, reyting, davrlar solishtiruvi), CSV hisobot, buyurtmalar (tozalovchi tayinlash), foydalanuvchilar, arizalar va hujjatlar, katalog (xizmat/qo‘shimcha/tuman, uch tilda), sozlamalar, sharhlar, shikoyatlar, to‘lovlar, audit jurnali, **jonli xarita**, tozalovchilar bilan **hisob-kitob**, shartnomalar va rekvizitlar.
 - **Hamma uchun:** uch til (o‘zbek, rus, ingliz), light/dark mavzu, **shisha (glass) dizayn** va har rolga o‘z rangi, **Ctrl+K** buyruqlar paneli, **batafsil panellar** (har ko‘rsatkich, diagramma ustuni, jadval qatori bosilganda yon panel ochiladi), o‘rnatiladigan **PWA** (`/app` sahifasida yuklab olish yo‘riqnomasi, offlayn qobiq), jonli **narx kalkulyatori**. Telefonda suzuvchi pastki menyu + to‘liq ekranli bo‘limlar oynasi, planshetda ikonkali yon panel.
 - **Xavfsizlik:** scrypt parol va mashhur parollarni rad etish, httpOnly cookie sessiya (serverda bekor qilinadi, qurilmalar ro‘yxati), **passkey (WebAuthn)**, email kodi (OTP), CSRF sarlavhasi, CSP, tezlik cheklovlari, narx faqat serverda hisoblanadi, manzil/telefon/suratlar faqat tegishli ishtirokchilarga ko‘rinadi, shaxsiy ma’lumot keshlanmaydi.
 
-**Sozlamalar** (admin): 10 ta kategoriya (umumiy, aloqa, buyurtma qoidalari, komissiya, tozalovchilar, bildirishnomalar, kontent, katalog, tizim holati, jurnal) — har biri serverda haqiqatan qo‘llanadi (texnik ishlar rejimi, e’lon paneli, bekor qilish foizi, komissiya, ro‘yxatdan o‘tishni yopish, shartlar matni…). Har foydalanuvchida ham o‘z sozlamalari: profil, xavfsizlik, qurilmalar, bildirishnomalar, ko‘rinish, ilova, maxfiylik (ma’lumotni yuklab olish).
+**Sozlamalar** (admin): 12 ta kategoriya (umumiy, aloqa, buyurtma qoidalari, komissiya, tozalovchilar, bildirishnomalar, xarita, shartnomalar, kontent, katalog, tizim holati, jurnal) — har biri serverda haqiqatan qo‘llanadi (texnik ishlar rejimi, e’lon paneli, bekor qilish foizi, komissiya, ro‘yxatdan o‘tishni yopish, shartlar matni…). Har foydalanuvchida ham o‘z sozlamalari: profil, xavfsizlik, qurilmalar, bildirishnomalar, ko‘rinish, ilova, maxfiylik (ma’lumotni yuklab olish).
 
 Namoyish uchun: `docs/DEMO_GUIDE.md`. Hujjatlar: `docs/` (hisobotlar, `docs/RELEASE_CHECKLIST.md` — jonli saytga chiqarish ro‘yxati). Brauzer tekshiruvlari: `e2e/README.md`.
 
@@ -25,7 +25,7 @@ python -m scripts.seed --reset                            # demo ma'lumotlar
 uvicorn app.main:app --reload                             # http://localhost:8000
 python -m pytest -q                                       # testlar
 ```
-Demo hisoblar (parol hammasiga: `Saranjom-2026`): `admin@saranjom.uz`, `malika@saranjom.uz` va `aziz@saranjom.uz` (mijozlar), `nodira@saranjom.uz` va `gulnora@saranjom.uz` (tozalovchilar), `dilnoza@saranjom.uz` (ariza kutmoqda).
+Demo hisoblar (parol hammasiga: `Saranjom-2026`): `admin@saranjom.uz`, `malika@saranjom.uz` va `aziz@saranjom.uz` (mijozlar), `nodira@saranjom.uz` va `gulnora@saranjom.uz` (tozalovchilar), `dilnoza@saranjom.uz` (ariza kutmoqda). Qolgan demo hisoblar (`jasur@`, `elena@`, `john@`, `sardor@`, `marina@`) va sinash ssenariysi: `docs/DEMO_GUIDE.md` yoki saytdagi **Qo‘llanma** (`/demo`).
 
 Bu parol **faqat lokal** uchun. `APP_ENV=production` bo'lsa, shu parolli demo hisoblar server yonishida bloklanadi, tayyor demo tugmalari ko'rinmaydi.
 
@@ -56,7 +56,7 @@ Bu parol **faqat lokal** uchun. `APP_ENV=production` bo'lsa, shu parolli demo hi
 
 ## Tuzilma
 ```
-backend/app/   config, db, security, pricing, persist (Supabase zaxira), usersync, routes/{auth,public,bookings,account,admin}
+backend/app/   config, db, security, pricing, persist (Supabase zaxira), usersync, routes/{auth,public,bookings,account,admin,tracking,billing,contracts}
 backend/tests/ avtomatik testlar
 backend/scripts/ seed.py, create_admin.py, supabase_users.sql, gmail_relay.gs
 frontend/      index.html, css/, js/ (views-*.js, i18n-ru.js), sw.js, manifest

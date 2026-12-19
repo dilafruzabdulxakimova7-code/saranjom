@@ -63,6 +63,16 @@ function schema() {
     notifications: { ic: 'bell', title: t('Bildirishnomalar'), desc: t('Administrator ogohlantirishlari'), sections: [
       [t('Administratorga'), t("O'chirilsa, shu turdagi voqea haqida administratorlarga bildirishnoma yozilmaydi (voqeaning o'zi saqlanadi)"), [
         { k: 'admin_application', type: 'toggle', label: t('Yangi tozalovchi arizasi') }, { k: 'admin_complaint', type: 'toggle', label: t('Yangi shikoyat') }, { k: 'admin_contact', type: 'toggle', label: t('Yangi aloqa xabari') }]]], extra: 'notice' },
+    map: { ic: 'map', title: t('Xarita va joylashuv'), desc: t('Jonli kuzatuv, ulashish vaqti, xarita rasmlari'), sections: [
+      [t('Jonli kuzatuv'), t("Tozalovchi joylashuvini o'zi ulashadi; faqat oxirgi nuqta saqlanadi va ish tugagach o'chiriladi"), [
+        { k: 'tracking_enabled', type: 'toggle', label: t('Joylashuvni kuzatishga ruxsat') }, { k: 'tracking_window_hours', type: 'number', min: 1, max: 24, label: t('Ishdan necha soat oldin ulashish mumkin'), unit: t('soat') }]],
+      [t('Xarita rasmlari'), t("Yoqilsa, xarita fonida OpenStreetMap rasmlari yuklanadi: foydalanuvchi brauzeri openstreetmap.org serveriga murojaat qiladi. O'chirilsa, sxematik xarita ko'rsatiladi"), [
+        { k: 'tiles_enabled', type: 'toggle', label: t('OpenStreetMap fonini yuklash') }]]] },
+    contracts: { ic: 'shield', title: t('Shartnomalar'), desc: t('Kompaniya ma\'lumotlari, shartnoma versiyasi'), sections: [
+      [t('Kompaniya rekvizitlari'), t('Shartnoma va dalolatnomalarda chiqadi'), [{ k: 'company_name', label: t('Kompaniya nomi'), maxlength: 120 }, { k: 'company_inn', label: t('STIR'), maxlength: 20 },
+        { k: 'company_address', label: t('Yuridik manzil'), maxlength: 200 }, { k: 'company_director', label: t('Direktor'), maxlength: 80 }, { k: 'company_bank', label: t('Bank va hisob raqami'), maxlength: 200 }]],
+      [t('Hamkorlik shartnomasi'), t('Versiya oshirilsa, tozalovchilar shartnomani qaytadan qabul qiladi'), [{ k: 'offer_version', type: 'number', min: 1, max: 10000, label: t('Shartnoma versiyasi') },
+        { k: 'require_partner_agreement', type: 'toggle', label: t('Qabul qilmagan tozalovchi ish ololmasin') }]]] },
     content: { ic: 'log', title: t('Kontent'), desc: t("E'lon, foydalanish shartlari, maxfiylik"), sections: [
       [t("E'lon"), t("Yoqilsa, saytning yuqorisida hammaga ko'rinadi (aksiya, yangilik, ogohlantirish)"), [{ k: 'announcement_on', type: 'toggle', label: t("E'lonni ko'rsatish") }, { k: 'announcement_kind', type: 'select', label: t('Turi'), options: [['info', t("Ma'lumot")], ['warn', t('Ogohlantirish')], ['ok', t('Xushxabar')]] }, { k: 'announcement', type: 'i18n', label: t('Matn'), max: 240 }]],
       [t('Foydalanish shartlari'), t('Bo\'sh qoldirilsa, tayyor matn ko\'rsatiladi. Bo\'sh qator abzatsni ajratadi; "## " bilan boshlangan qator — sarlavha'), [{ k: 'terms', type: 'i18n-area', label: t('Matn'), max: 20000, rows: 8 }]],
@@ -73,7 +83,7 @@ function schema() {
 // ---------- administrator sozlamalari ----------
 const ADMIN_CATS = () => {
   const s = schema();
-  return [...['general', 'contact', 'booking', 'commission', 'cleaners', 'notifications', 'content'].map((k) => [k, s[k].ic, s[k].title, s[k].desc]),
+  return [...['general', 'contact', 'booking', 'commission', 'cleaners', 'notifications', 'map', 'contracts', 'content'].map((k) => [k, s[k].ic, s[k].title, s[k].desc]),
     ['catalog', 'tag', t('Katalog'), t("Xizmat, qo'shimcha xizmat va tumanlar")], ['system', 'shield', t('Tizim va xavfsizlik'), t('Holat, tekshiruv, zaxira, test xat')], ['audit', 'log', t('Jurnal'), t("Kim nimani o'zgartirgan")]];
 };
 

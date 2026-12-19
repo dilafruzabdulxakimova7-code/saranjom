@@ -8,7 +8,8 @@ Hammasi halol, “tayyor” deb ko‘rsatilmagan.
 | **Google orqali kirish** | Egasi Google Cloud’da OAuth client ID ochishi kerak (tashqi hisob). Kalit chatga yuborilmaydi; tugma ko‘rsatilmaydi. |
 | **SMS kod va faqat telefon bilan ro‘yxatdan o‘tish** | Pullik SMS provayder va sxema o‘zgarishi kerak. Hozir email majburiy, telefon ixtiyoriy; email kodi sozlangan bo‘lsa so‘raladi. |
 | **Push-bildirishnomalar** | VAPID kalitlari (maxfiy kalit serverda) va obuna jadvali kerak. Hozir bildirishnomalar ilova ichida (har 30 soniyada yangilanadi). `docs/PWA_REPORT.md`. |
-| **Onlayn karta to‘lovi** | Haqiqiy to‘lov provayderi ulanmagan; “Sinov karta” faqat demo rejimda. Jonli sayt naqd pul bilan ishlaydi. |
+| **Onlayn karta to‘lovi** | Haqiqiy to‘lov provayderi ulanmagan (Click/Payme/Uzum uchun tadbirkorlik shartnomasi va maxfiy kalit kerak); “Sinov karta” faqat demo rejimda. Jonli sayt naqd pul bilan ishlaydi. “Hisob-kitob” pul o‘tkazmaydi — tashqarida qilingan o‘tkazmani **qayd etadi**. |
+| **Shartnoma matnlari** | Shablon. Kompaniya rekvizitlari bo‘sh yoki namunaviy. Haqiqiy faoliyatdan oldin yurist tekshirishi va Sozlamalar → Shartnomalarda rekvizitlar to‘ldirilishi kerak. Imzo — “rozilik qayd etildi” (ism, vaqt, IP), elektron raqamli imzo (ERI) emas. |
 | **Promo-kod / bonus ballar** | Rejalashtirilmadi: pul hisobiga (komissiya, tozalovchi ulushi) tegadi, alohida qaror va test talab qiladi. |
 | **Takrorlanuvchi buyurtmalar (obuna)** | Qayta buyurtma bir bosish bilan bor, avtomatik takrorlanish yo‘q. |
 
@@ -20,6 +21,11 @@ Hammasi halol, “tayyor” deb ko‘rsatilmagan.
 - **Ekran o‘quvchi** (NVDA, VoiceOver) bilan qo‘lda tekshirilmagan: ARIA, belgilar, fokus avtomatik tekshirilgan (kontrast, nom, h1), lekin eshitib ko‘rilmagan.
 
 ## Ma’lum cheklovlar
+- **Joylashuvni kuzatish** faqat tozalovchining sahifasi ochiq turganda ishlaydi: brauzer fonda yoki ekran o‘chiq bo‘lsa yubormaydi (doimiy fon kuzatuvi uchun alohida mobil ilova kerak). Haqiqiy telefonda sinalmagan.
+- **Taxminiy vaqt (ETA)** to‘g‘ri chiziq masofasi va shahar tezligidan hisoblanadi — yo‘l va tirbandlik hisobga olinmaydi.
+- **Xarita rasmlari** OpenStreetMap’ning ochiq serveridan olinadi: u og‘ir tijoriy yuklama uchun mo‘ljallanmagan. Foydalanuvchi ko‘paysa, pullik yoki o‘z tile serveriga o‘tish kerak (hozircha Sozlamalarda o‘chirib qo‘yish mumkin).
+- Xaritada yaqin belgilar ustma-ust tushishi mumkin (guruhlash yo‘q) — yaqinlashtirilsa ajraladi.
+- **Xulq o‘zgarishi:** bekor qilish soatlari va qaytarish foizi endi buyurtma berilgan paytdagi shartnomadan olinadi; admin sozlamani o‘zgartirsa, eski buyurtmalarga ta’sir qilmaydi.
 - Foydalanuvchi yozgan matnlar (sharh, izoh, tozalovchi haqida) tarjima qilinmaydi; demo sharhlar o‘zbekcha.
 - Bosh sahifadagi “oldin/keyin” rasmlari — namunaviy stok suratlar (sahifada shunday yozilgan); haqiqiy buyurtma suratlari tozalovchi tomonidan yuklanadi.
 - Brauzer tili “en” bo‘lsa ham sayt o‘zbekcha ochiladi (inglizcha — tanlov bilan); rus tili brauzer bo‘yicha avtomatik.

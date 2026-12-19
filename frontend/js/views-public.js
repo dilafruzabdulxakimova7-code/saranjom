@@ -51,11 +51,16 @@ async function authPage(inner, { role = 'customer', photos = ['home-bright', 'te
     <div class="auth">${inner}</div></div>`;
 }
 
-async function login() {
+async function login({ query }) {
   const cat = await loadCatalog();
+  const preset = cat.demo ? query.get('demo') : null;                 // qo'llanmadagi "Kirish" tugmasi: maydonlarni to'ldirib beradi
   const demoRoles = [['malika@saranjom.uz', 'Mijoz', 'user'], ['nodira@saranjom.uz', 'Tozalovchi', 'award'], ['admin@saranjom.uz', 'Administrator', 'shield']];
   return {
     title: t('Kirish'),
+    mount: (root) => {
+      const form = root.querySelector('form[data-form="login"]');
+      if (preset && /^[a-z]+@saranjom\.uz$/.test(preset)) { form.elements.login.value = preset; form.elements.password.value = 'Saranjom-2026'; form.querySelector('button[type="submit"]').focus(); }
+    },
     html: await authPage(html`<form data-form="login" class="form">
       <div><h1>${t('Kirish')}</h1><p class="muted">${t('Hisobingizga kiring va buyurtmalaringizni boshqaring')}</p></div>
       ${passkeySupported() ? html`<button type="button" class="btn passkey lg" data-act="passkey-login">${icon('key')} ${t('Passkey bilan kirish')}</button>
@@ -69,7 +74,8 @@ async function login() {
       <p class="secure-note">${icon('lock', 15)} ${t("Parollar xeshlanadi. Barmoq izi yoki yuz (passkey) bilan parolsiz kirish mumkin.")}</p>
     </form>
     ${cat.demo ? html`<div class="demo-box"><h3>${t('Sinov uchun tayyor hisoblar')}</h3><p class="muted">${t("Parol hammasiga bir xil: Saranjom-2026")}</p>
-      <p class="demo-hint muted">${t("Tanlang — email va parol maydonlarga yoziladi, keyin «Kirish» tugmasini bosing")}</p><div class="demo-grid">${demoRoles.map(([e, r, ic]) => html`<button type="button" class="demo-btn" data-act="demo-fill" data-email="${e}">${icon(ic, 20)}<span><b>${t(r)}</b><small>${e}</small></span></button>`)}</div></div>` : ''}`),
+      <p class="demo-hint muted">${t("Tanlang — email va parol maydonlarga yoziladi, keyin «Kirish» tugmasini bosing")}</p>
+      <p><a class="more" href="#/demo">${t("Barcha demo hisoblar va sayt qanday ishlashi")} →</a></p><div class="demo-grid">${demoRoles.map(([e, r, ic]) => html`<button type="button" class="demo-btn" data-act="demo-fill" data-email="${e}">${icon(ic, 20)}<span><b>${t(r)}</b><small>${e}</small></span></button>`)}</div></div>` : ''}`),
   };
 }
 async function afterAuth() {
@@ -303,6 +309,7 @@ function stepConfirm(cat, addresses) {
     <tr><td>${t('Xizmat')}</td><td>${loc(s)}</td></tr><tr><td>${t('Vaqt')}</td><td>${fmtDate(`${wiz.date} ${wiz.time}`)}</td></tr>
     <tr><td>${t('Manzil')}</td><td>${a ? `${a.street}${a.apartment ? ', ' + a.apartment : ''}` : '—'}</td></tr>
     <tr><td>${t("To'lov")}</td><td>${wiz.payment_method === 'cash' ? t('Naqd') : t('Sinov karta')}</td></tr>${wiz.note ? html`<tr><td>${t('Izoh')}</td><td>${wiz.note}</td></tr>` : ''}</table></div>
+    <p class="muted offer-note">${t('Buyurtma berish orqali siz')} <a href="#/terms" target="_blank">${t('xizmat shartlariga (oferta)')}</a> ${t("rozilik bildirasiz; shartnoma avtomatik tuziladi.")}</p>
     <div class="card"><h3>${t('Keyin nima bo\'ladi?')}</h3><ol class="next-steps">${next.map(([ic, text]) => html`<li><span class="ic-bub sm">${icon(ic, 18)}</span><span>${text}</span></li>`)}</ol></div>
     <div class="row between wiz-nav"><button class="btn ghost" data-act="wiz-step" data-step="3">${t('Orqaga')}</button><button class="btn lg" data-act="wiz-submit" data-once="1">${t('Buyurtma berish')} · ${quote ? money(quote.total) : ''}</button></div>`;
 }

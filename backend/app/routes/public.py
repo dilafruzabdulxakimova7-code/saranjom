@@ -7,7 +7,7 @@ from starlette.routing import Route
 
 from ..db import PUBLIC_SETTINGS, get_db, get_setting, one, rows
 from ..i18n import tr
-from .. import site_settings
+from .. import geo, site_settings
 from ..levels import level_for
 from ..pricing import LIMITS, compute_quote
 from ..schemas import ContactIn, QuoteIn
@@ -42,7 +42,9 @@ async def catalog(request: Request):
         services = rows(db.execute("SELECT id, slug, name_uz, name_ru, name_en, desc_uz, desc_ru, desc_en, icon, base_price, price_per_room, price_per_bathroom, "
                                    "base_minutes, minutes_per_room, minutes_per_bathroom FROM services WHERE is_active = 1 ORDER BY sort, id"))
         extras = rows(db.execute("SELECT id, slug, name_uz, name_ru, name_en, price, minutes FROM extras WHERE is_active = 1 ORDER BY sort, id"))
-        areas = rows(db.execute("SELECT id, slug, name_uz, name_ru, name_en, surcharge FROM areas WHERE is_active = 1 ORDER BY sort, id"))
+        areas = rows(db.execute("SELECT id, slug, name_uz, name_ru, name_en, surcharge, lat, lng FROM areas WHERE is_active = 1 ORDER BY sort, id"))
+        for a in areas:
+            a["lat"], a["lng"] = geo.area_center(a["slug"], a["lat"], a["lng"])
         sett = {k: get_setting(db, k) for k in PUBLIC_SETTINGS}
         sett["announcement"] = site_settings.public_announcement(db)
         stats = {

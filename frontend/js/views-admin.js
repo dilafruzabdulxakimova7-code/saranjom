@@ -3,6 +3,7 @@ import { act, forms, inputs, refresh } from './bus.js';
 import { icon, closeModal, confirmBox, fmtDate, fmtMin, fmtStamp, formData, get, go, html, loadCatalog, loc, modal, money, post, put, stars, state, statusBadge, t, toast, PAY, PAYSTATE, raw } from './core.js';
 import { DOC_LABELS, EVENTS, banner, bookingRow, empty, extrasText, timeline } from './views-shared.js';
 import { liveCard, photosCard, tracker } from './views-progress.js';
+import { mountTrack, trackCard } from './views-track.js';
 
 const R = ['admin'];
 const bar = (v, max) => raw(`<span class="bar"><i style="width:${max ? Math.max(2, Math.round((v / max) * 100)) : 0}%"></i></span>`);
@@ -58,7 +59,7 @@ async function bookingDetail({ params }) {
   const open = ['pending', 'accepted', 'in_progress'].includes(b.status);
   return { title: `№${b.id}`, html: html`<div class="row gap"><a class="btn ghost sm" href="#/admin/bookings">← ${t('Orqaga')}</a></div>
     <div class="row between wrap"><h1>№${b.id} · ${loc(b, 'service_name')}</h1>${statusBadge(b.status)}</div>
-    ${tracker(b)}${liveCard(b, 'admin')}${photosCard(b, 'admin')}
+    ${tracker(b)}${trackCard(b)}${liveCard(b, 'admin')}${photosCard(b, 'admin')}
     <div class="grid two-col"><div class="card"><table class="mini">
       <tr><td>${t('Vaqt')}</td><td>${fmtDate(b.scheduled_at)} (${fmtMin(b.duration_min)})</td></tr><tr><td>${t('Hudud')}</td><td>${loc(b, 'area_name')}</td></tr>
       <tr><td>${t('Manzil')}</td><td>${b.address.street}${b.address.apartment ? ', ' + b.address.apartment : ''}</td></tr>
@@ -68,7 +69,8 @@ async function bookingDetail({ params }) {
       <tr><td>${t("To'lov")}</td><td>${t(PAY[b.payment_method])} · ${t(PAYSTATE[b.payment_status])}</td></tr>${b.note ? html`<tr><td>${t('Izoh')}</td><td>${b.note}</td></tr>` : ''}</table></div>
     <div><div class="card"><h3>${t('Holat tarixi')}</h3>${timeline(b.events)}</div>
       <div class="row gap wrap">${open ? html`<button class="btn" data-act="adm-assign" data-id="${b.id}">${b.cleaner ? t("Tozalovchini almashtirish") : t('Tozalovchi tayinlash')}</button>` : ''}
-      ${b.cleaner ? html`<a class="btn ghost" href="#/chat/${b.id}">💬 ${t('Chat')}</a>` : ''}</div></div></div>` };
+      ${b.cleaner ? html`<a class="btn ghost" href="#/chat/${b.id}">💬 ${t('Chat')}</a>` : ''}
+      <a class="btn ghost" href="#/doc/contract/${b.id}">${t('Shartnoma')}</a>${b.status === 'completed' ? html`<a class="btn ghost" href="#/doc/act/${b.id}">${t('Dalolatnoma')}</a>` : ''}</div></div></div>`, mount: () => mountTrack(b, 'admin') };
 }
 act['adm-assign'] = async (el) => {
   const r = await get('/api/admin/cleaners?status=approved');
@@ -85,7 +87,7 @@ async function users({ query }) {
     <div class="row gap wrap filters"><div class="tabs">${['', 'customer', 'cleaner', 'admin'].map((s) => html`<a class="${s === role ? 'on' : ''}" href="#/admin/users${s ? '?role=' + s : ''}">${s ? t({ customer: 'Mijozlar', cleaner: 'Tozalovchilar', admin: 'Adminlar' }[s]) : t('Hammasi')}</a>`)}</div>
     <form data-form="usr-search" class="row gap"><input name="q" value="${q}" placeholder="${t('Ism, email, telefon')}" aria-label="${t('Ism, email, telefon')}"><button class="btn ghost sm">${t('Qidirish')}</button></form></div>
     <div class="table-wrap"><table class="tbl"><thead><tr><th>${t('Ism')}</th><th>Email</th><th>${t('Rol')}</th><th>${t('Buyurtmalar')}</th><th></th></tr></thead><tbody>
-    ${r.items.map((u) => html`<tr class="${u.is_active ? '' : 'off'}"><td><button type="button" class="link-btn" data-drawer="user" data-arg="${u.id}">${u.full_name}</button>${u.is_demo ? html` <span class="badge">demo</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">${t('bloklangan')}</span>`}</td><td>${u.email}<br><small>${u.phone || ''}</small></td><td>${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Admin' }[u.role])}</td><td>${u.bookings}</td>
+    ${r.items.map((u) => html`<tr class="${u.is_active ? '' : 'off'}"><td><button type="button" class="link-btn" data-drawer="user" data-arg="${u.id}">${u.full_name}</button>${u.is_demo ? html` <span class="badge">${t('demo')}</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">${t('bloklangan')}</span>`}</td><td>${u.email}<br><small>${u.phone || ''}</small></td><td>${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Admin' }[u.role])}</td><td>${u.bookings}</td>
       <td class="right">${u.id === state.user.id ? '' : html`<button class="btn ghost sm" data-act="usr-block" data-id="${u.id}" data-block="${u.is_active ? 1 : 0}">${u.is_active ? t('Bloklash') : t('Blokdan chiqarish')}</button> <button class="btn ghost sm" data-act="usr-role" data-id="${u.id}" data-role="${u.role}">${t('Rol')}</button>`}</td></tr>`)}</tbody></table></div>` };
 }
 forms['usr-search'] = (form) => go(`/admin/users?q=${encodeURIComponent(form.elements.q.value.trim())}`);

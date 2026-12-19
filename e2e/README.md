@@ -31,6 +31,9 @@ node progress.js
 | `drawers.js` | Batafsil yon panellar: KPI, diagramma ustuni, issiqlik xaritasi, voronka, odam profili, to‘lovlar/audit/tozalovchilar qatori, klaviatura, fokus, telefonda pastki oyna (28) |
 | `settings.js` | Admin sozlamalari (10 kategoriya, saqlash, o‘zgartirilmagan o‘zgarishlar ogohlantirishi, e’lon paneli, texnik ishlar) va foydalanuvchi sozlamalari (35) |
 | `performance.js` | Sahifa og‘irligi, LCP, CLS |
+| `layout-audit.js` | `WIDTHS=360,1280 LANGS=uz,ru ROLES=admin node layout-audit.js` — matn qutisidan chiqishi va bloklar ustma-ust tushishi (hamma rol, sahifa, til, kenglik) |
+| `tracking.js` | Xarita va joylashuv: demo yurish mijoz va admin xaritasida ko‘rinishi, manzil nuqtasini belgilash, shartnoma chop etish ko‘rinishi |
+| `sidebar.js` | Menyuni yig‘ish: faol bo‘lim belgisi, maslahat yozuvi, planshet o‘lchami, past ekran (42) |
 
 **Eslatma:** server xotirasidagi tezlik cheklovlari (masalan, soatiga 30 ta surat yuklash) qayta-qayta ishga tushirilganda to‘lib qoladi — `progress.js` ketma-ket ko‘p marta yurgizilsa, serverni qayta ishga tushiring. `BLOCK_SW=1` service workerni o‘chirib ishlatadi.
 

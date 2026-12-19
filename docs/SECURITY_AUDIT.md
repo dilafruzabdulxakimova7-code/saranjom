@@ -111,3 +111,20 @@ Jonli Render/Supabase sozlamalari; Docker image yig‘ilishi; bog‘liqliklar CV
 | `/robots.txt`, `/sitemap.xml`, `/` (Open Graph) | hamma | `/api/` qidiruvdan yopiq; sarlavhadan kelgan matn tekshiriladi (S-19) |
 
 Qoidalar server tomonida majburlanadi (frontend yashirgani yetarli emas): texnik ishlar rejimida buyurtma 503, minimal summa 422, faol buyurtmalar limiti 409, yopiq ro‘yxatdan o‘tish 403, hujjatsiz ariza tasdiqlanmaydi 409, bildirishnoma o‘chirilsa yozilmaydi. Bildirishnoma sozlamalari faqat chat va yangi takliflarga ta’sir qiladi — buyurtma holati va xavfsizlik xabarlari o‘chirilmaydi.
+
+## Joylashuv, hisob-kitob va shartnomalar (2026-12-19)
+
+| Yangi yo‘l | Kim | Himoya |
+|---|---|---|
+| `POST/DELETE /api/bookings/{id}/location` | faqat biriktirilgan tozalovchi | qabul qilingan/bajarilayotgan ish va ruxsat etilgan vaqt oynasi (409); koordinata chegarasi (422); 30 so‘rov/daqiqa; `demo` belgisi faqat `DEMO_MODE`da; admin o‘chirsa 403 |
+| `GET /api/bookings/{id}/tracking` | buyurtma tomonlari va admin | begonaga 404; faqat **oxirgi nuqta** (tarix yo‘q) |
+| `GET /api/admin/map` | admin | `require("admin")` |
+| `GET /api/payments`, `GET /api/cleaner/balance` | o‘z egasi | faqat o‘z yozuvlari; tozalovchiga mijoz narxi chiqmaydi |
+| `GET/POST /api/admin/payouts…` | admin | summa qoldiqdan oshmaydi va yo‘nalishi mos (409), bitta tranzaksiya, audit jurnali |
+| `GET /api/bookings/{id}/contract` / `act` | contract: mijoz va admin; act: tomonlar va admin | tozalovchiga shartnoma (mijoz narxi) berilmaydi, dalolatnomada faqat o‘z ulushi |
+| `GET/POST /api/agreements/partner` | tozalovchi | faqat o‘zi uchun; versiya, vaqt, IP saqlanadi |
+
+**Maxfiylik:** aniq manzil nuqtasi taklif bosqichida tozalovchiga ko‘rsatilmaydi; joylashuv ish tugashi, bekor qilinishi, almashtirish, bloklash va akkaunt o‘chirilishida o‘chiriladi, 1 kundan eski yozuvlar tozalanadi. `Permissions-Policy` endi `geolocation=(self)`; CSP `img-src`ga faqat `https://tile.openstreetmap.org` qo‘shildi. Xarita yoqilgan bo‘lsa, foydalanuvchining IP manzili OpenStreetMap serveriga ko‘rinadi (maxfiylik matnida yozilgan, admin o‘chirishi mumkin). Service worker tashqi manzillarni keshlamaydi.
+
+Bu bo‘lim lokal testlar bilan tekshirilgan (`backend/tests/test_locations.py`, `test_billing.py`, `test_contracts.py`); mustaqil penetratsiya sinovi o‘tkazilmagan.
+

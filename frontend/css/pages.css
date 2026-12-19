@@ -161,7 +161,13 @@
 .track b { font-size: .8rem; line-height: 1.2; } .track small { font-size: .7rem; }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 var(--soft); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .eta { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 14px 0 0; padding: 9px 12px; border-radius: var(--r-pill); background: var(--soft); color: var(--on-soft); font-size: .92rem; } .eta .ic { flex: none; }
-@media (max-width: 420px) { .track b { font-size: .7rem; } .track small { display: none; } }
+/* telefonda bosqichlar ustma-ust turadi: besh ustunga yozuv sig'maydi */
+@media (max-width: 520px) {
+  .track { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .track li { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; justify-items: start; column-gap: 12px; text-align: left; }
+  .track li::before { top: -10px; left: 17px; right: auto; width: 3px; height: 10px; }
+  .track b { font-size: .86rem; } .track small { justify-self: end; text-align: right; }
+}
 .live-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; } .live-head h3 { margin: 0 0 4px; }
 .live-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--r-pill); background: var(--ok-bg); color: var(--ok-text); font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
 .live-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-text); animation: pulse-dot 1.2s infinite; }
@@ -207,11 +213,11 @@ h2.first { margin-top: 0; }
 .grow { flex: 1; min-width: 0; }
 .chip-info { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--r-pill); background: var(--on-banner); color: var(--banner-cleaner-1); font-weight: 700; font-size: .86rem; }
 .week-nav { margin: 4px 0 14px; }
-.sched { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); } @media (min-width: 1000px) { .sched { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } }
+.sched { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); } @media (min-width: 700px) { .sched { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px; } }
 .sched-day { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 10px; min-height: 120px; } .sched-day.today { border-color: var(--primary); box-shadow: 0 0 0 3px var(--soft); }
 .sched-day header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: .86rem; } .sched-day header span { color: var(--muted); }
 .sched-empty { margin: 14px 0; text-align: center; color: var(--muted); font-size: .84rem; }
-.sched-job { display: grid; gap: 2px; margin-bottom: 8px; padding: 9px 10px; border-radius: 10px; border-left: 4px solid var(--info-text); background: var(--info-bg); color: var(--text); transition: transform .2s var(--ease); } .sched-job:hover { text-decoration: none; }
+.sched-job { display: grid; min-width: 0; overflow-wrap: anywhere; gap: 2px; margin-bottom: 8px; padding: 9px 10px; border-radius: 10px; border-left: 4px solid var(--info-text); background: var(--info-bg); color: var(--text); transition: transform .2s var(--ease); } .sched-job:hover { text-decoration: none; }
 .sched-job.in_progress { border-left-color: var(--accent-text); background: var(--accent-bg); } .sched-job.completed { border-left-color: var(--ok-text); background: var(--ok-bg); }
 .sched-job b { font-size: .9rem; line-height: 1.25; } .sched-job small { color: var(--text-2); } .sj-time { font-weight: 800; font-size: .8rem; } .sj-pay { font-weight: 700; }
 @media (hover: hover) and (pointer: fine) { .sched-job:hover { transform: translateY(-2px); } }

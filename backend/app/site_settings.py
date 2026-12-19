@@ -59,6 +59,22 @@ class Commission(Strict):
     percent: float = Field(ge=0, le=50)
 
 
+class MapRules(Strict):
+    tracking_enabled: bool
+    tracking_window_hours: int = Field(ge=1, le=24)
+    tiles_enabled: bool
+
+
+class Contracts(Strict):
+    company_name: str = Field(min_length=1, max_length=120)
+    company_inn: str = Field(max_length=20)
+    company_address: str = Field(max_length=200)
+    company_director: str = Field(max_length=80)
+    company_bank: str = Field(max_length=200)
+    offer_version: int = Field(ge=1, le=10_000)
+    require_partner_agreement: bool
+
+
 class CleanerRules(Strict):
     require_documents: bool
 
@@ -83,7 +99,7 @@ class Content(Strict):
     privacy_en: str = Field(max_length=20000)
 
 
-GROUPS = {"general": General, "contact": ContactInfo, "booking": BookingRules, "commission": Commission, "cleaners": CleanerRules, "notifications": AdminAlerts, "content": Content}
+GROUPS = {"general": General, "contact": ContactInfo, "booking": BookingRules, "commission": Commission, "cleaners": CleanerRules, "notifications": AdminAlerts, "map": MapRules, "contracts": Contracts, "content": Content}
 ALERT_FOR = {"application_new": "admin_application", "complaint_new": "admin_complaint", "contact_new": "admin_contact"}
 
 

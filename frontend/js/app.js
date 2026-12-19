@@ -10,15 +10,19 @@ import { scheduleRoutes } from './views-schedule.js';
 import { appRoutes } from './views-app.js';
 import { applyDisplayPrefs, settingsRoutes } from './views-settings.js';
 import { legalRoutes } from './views-legal.js';
+import { stopShare, trackRoutes } from './views-track.js';
+import { billingRoutes } from './views-billing.js';
+import { contractRoutes } from './views-contracts.js';
+import { demoRoutes } from './views-demo.js';
 import { sharedRoutes } from './views-shared.js';
-import { effects, skeleton, tiltEffects } from './ui.js';
+import { effects, labelTables, skeleton, tiltEffects } from './ui.js';
 import { openPalette, paletteOpen } from './palette.js';
 import { logo } from './logo.js';
 import { closeDrawer, drawerOpen } from './drawer.js';
 import { openByName } from './views-drawers.js';
 import { canInstall, initPwa, offlineScreen, onInstallChange } from './pwa.js';
 
-const ROUTES = [...publicRoutes, ...customerRoutes, ...cleanerRoutes, ...adminRoutes, ...analyticsRoutes, ...scheduleRoutes, ...appRoutes, ...settingsRoutes, ...legalRoutes, ...sharedRoutes];
+const ROUTES = [...publicRoutes, ...customerRoutes, ...cleanerRoutes, ...adminRoutes, ...analyticsRoutes, ...scheduleRoutes, ...appRoutes, ...settingsRoutes, ...legalRoutes, ...trackRoutes, ...billingRoutes, ...contractRoutes, ...demoRoutes, ...sharedRoutes];
 const main = document.getElementById('main');
 
 function compile(pattern) {
@@ -34,18 +38,19 @@ const currentQuery = () => new URLSearchParams(location.hash.split('?')[1] || ''
 // [yo'l, belgi, nom, telefondagi qisqa nom]
 const NAV = {
   customer: [['/customer', 'home', 'Bosh sahifa', 'Asosiy'], ['/order', 'plus', 'Buyurtma'], ['/customer/bookings', 'list', 'Buyurtmalarim', 'Tarix'], ['/chat', 'chat', 'Xabarlar'], ['/account', 'user', 'Profil'],
-    ['/customer/addresses', 'pin', 'Manzillarim']],
-  cleaner: [['/cleaner', 'home', 'Bosh sahifa', 'Asosiy'], ['/cleaner/offers', 'tag', 'Takliflar'], ['/cleaner/jobs', 'list', 'Ishlarim'], ['/cleaner/schedule', 'calendar', 'Jadval'], ['/cleaner/earnings', 'cash', 'Daromad'], ['/chat', 'chat', 'Xabarlar'], ['/cleaner/profile', 'user', 'Profil']],
-  admin: [['/admin', 'chart', 'Panel'], ['/admin/analytics', 'trend', 'Tahlil'], ['/admin/bookings', 'list', 'Buyurtmalar'], ['/admin/cleaners', 'users', 'Tozalovchilar', 'Arizalar'], ['/admin/users', 'user', 'Foydalanuvchilar', 'Hisoblar'], ['/admin/catalog', 'tag', 'Katalog'],
-    ['/admin/complaints', 'flag', 'Shikoyatlar'], ['/admin/reviews', 'star', 'Sharhlar'], ['/admin/payments', 'cash', "To'lovlar"], ['/admin/messages', 'mail', 'Xabarlar'], ['/admin/audit', 'log', 'Jurnal'], ['/chat', 'chat', 'Chatlar'], ['/admin/settings', 'cog', 'Sozlamalar']],
+    ['/customer/addresses', 'pin', 'Manzillarim'], ['/customer/payments', 'cash', "To'lovlar"], ['/customer/documents', 'log', 'Hujjatlar']],
+  cleaner: [['/cleaner', 'home', 'Bosh sahifa', 'Asosiy'], ['/cleaner/offers', 'tag', 'Takliflar'], ['/cleaner/jobs', 'list', 'Ishlarim'], ['/cleaner/schedule', 'calendar', 'Jadval'], ['/cleaner/earnings', 'cash', 'Daromad'], ['/chat', 'chat', 'Xabarlar'], ['/cleaner/profile', 'user', 'Profil'],
+    ['/cleaner/payouts', 'repeat', 'Hisob-kitob'], ['/cleaner/documents', 'log', 'Hujjatlar']],
+  admin: [['/admin', 'chart', 'Panel'], ['/admin/analytics', 'trend', 'Tahlil'], ['/admin/map', 'map', 'Xarita'], ['/admin/bookings', 'list', 'Buyurtmalar'], ['/admin/cleaners', 'users', 'Tozalovchilar', 'Arizalar'], ['/admin/users', 'user', 'Foydalanuvchilar', 'Hisoblar'], ['/admin/catalog', 'tag', 'Katalog'],
+    ['/admin/payments', 'cash', "To'lovlar"], ['/admin/payouts', 'repeat', 'Hisob-kitob'], ['/admin/contracts', 'shield', 'Shartnomalar'], ['/admin/complaints', 'flag', 'Shikoyatlar'], ['/admin/reviews', 'star', 'Sharhlar'], ['/admin/messages', 'mail', 'Xabarlar'], ['/admin/audit', 'log', 'Jurnal'], ['/chat', 'chat', 'Chatlar'], ['/admin/settings', 'cog', 'Sozlamalar']],
 };
-const MORE = { customer: [['/notifications', 'bell', 'Bildirishnomalar'], ['/app', 'download', 'Ilovani yuklab olish']], cleaner: [['/cleaner/reviews', 'star', 'Sharhlar'], ['/notifications', 'bell', 'Bildirishnomalar'], ['/account', 'cog', 'Sozlamalar'], ['/app', 'download', 'Ilovani yuklab olish']], admin: [['/notifications', 'bell', 'Bildirishnomalar'], ['/account', 'cog', 'Profil'], ['/app', 'download', 'Ilovani yuklab olish']] };
+const MORE = { customer: [['/notifications', 'bell', 'Bildirishnomalar'], ['/app', 'download', 'Ilovani yuklab olish'], ['/demo', 'info', "Qo'llanma"]], cleaner: [['/cleaner/reviews', 'star', 'Sharhlar'], ['/notifications', 'bell', 'Bildirishnomalar'], ['/account', 'cog', 'Sozlamalar'], ['/app', 'download', 'Ilovani yuklab olish'], ['/demo', 'info', "Qo'llanma"]], admin: [['/notifications', 'bell', 'Bildirishnomalar'], ['/account', 'cog', 'Profil'], ['/app', 'download', 'Ilovani yuklab olish'], ['/demo', 'info', "Qo'llanma"]] };
 // Telefonning pastki menyusiga sig'adigan bo'limlar; qolganlari "Yana" varag'ida
 const TABS = { customer: 4, cleaner: 4, admin: 4 };
 // Telefondagi dock: chap-o'ng ikkitadan (o'rtada logotip-orb launcher ochadi)
 const DOCK = { customer: ['/customer', '/order', '/customer/bookings', '/chat'], cleaner: ['/cleaner', '/cleaner/offers', '/cleaner/jobs', '/cleaner/schedule'], admin: ['/admin', '/admin/analytics', '/admin/bookings', '/admin/cleaners'] };
 // Admin menyusidagi guruhlar: [NAV'dagi boshlanish tartibi, nomi]
-const GROUPS = { admin: [[0, 'Asosiy'], [2, 'Boshqaruv'], [6, 'Moderatsiya'], [10, 'Tizim']] };
+const GROUPS = { admin: [[0, 'Asosiy'], [3, 'Boshqaruv'], [10, 'Moderatsiya'], [13, 'Tizim']] };
 
 const ROOTS = ['/customer', '/cleaner', '/admin'];
 function active(path, item) { return path === item || (!ROOTS.includes(item) && path.startsWith(item + '/')); }
@@ -82,8 +87,10 @@ function sideHtml(u) {
   const items = NAV[u.role].map((n, i) => html`${groups.filter(([at]) => at === i).map(([, label]) => html`<span class="side-label">${t(label)}</span>`)}${link('', n)}`);
   return html`<div class="side-user"><span class="avatar">${u.full_name.trim()[0].toUpperCase()}</span><div class="su-text"><b>${u.full_name}</b><small>${t(ROLE_NAME[u.role])}</small></div></div>
     <nav class="side-nav" aria-label="${t('Menyu')}"><span class="side-pill" aria-hidden="true"></span>${items}<hr>${MORE[u.role].map((n) => link('', n))}</nav>
-    <button type="button" class="side-toggle" data-act="rail" aria-label="${t('Yon panelni kengaytirish yoki yig\'ish')}">${icon('back')}<span>${t("Yig'ish")}</span></button>
-    <a href="#/" data-act="logout" class="out" data-tip="${t('Chiqish')}">${icon('out')}<span>${t('Chiqish')}</span></a>`.s;
+    <div class="side-foot">
+      <button type="button" class="side-toggle" data-act="rail" data-tip="${t("Yig'ish")}" aria-label="${t('Yon panelni kengaytirish yoki yig\'ish')}">${icon('back')}<span>${t("Yig'ish")}</span></button>
+      <a href="#/" data-act="logout" class="out" data-tip="${t('Chiqish')}">${icon('out')}<span>${t('Chiqish')}</span></a>
+    </div>`.s;
 }
 
 /** Faol bo'limni belgilaydi va sirpanuvchi indikatorni suradi (yon panel qayta chizilmaydi — shuning uchun silliq harakatlanadi). */
@@ -94,6 +101,7 @@ function syncNav(path) {
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   movePill();
+  revealActive();
 }
 function movePill() {
   const nav = document.querySelector('.side-nav');
@@ -102,7 +110,34 @@ function movePill() {
   nav.style.setProperty('--po', on ? 1 : 0);
   if (on) { nav.style.setProperty('--py', `${on.offsetTop}px`); nav.style.setProperty('--ph', `${on.offsetHeight}px`); }
 }
-window.addEventListener('resize', movePill);
+/** Faol bo'lim ko'rinib turishi uchun yon panel ichida skroll (panel baland bo'lmagan ekranda ichkarida skroll qilinadi). */
+function revealActive() {
+  const nav = document.querySelector('.side-nav'), on = nav?.querySelector('a.on');
+  if (!on) return;
+  const top = on.offsetTop, bottom = top + on.offsetHeight;
+  if (top < nav.scrollTop + 12) nav.scrollTop = Math.max(0, top - 12); else if (bottom > nav.scrollTop + nav.clientHeight - 16) nav.scrollTop = bottom - nav.clientHeight + 16;
+}
+{ // Yig'ilgan panelda yorliq. `.side` ichida backdrop-filter bor, shuning uchun `position: fixed` unda ishlamaydi va qirqiladi — bitta global element ishlatiladi.
+  let tip = null;
+  const hide = () => { tip?.remove(); tip = null; };
+  const show = (el) => {
+    hide();
+    if (document.body.classList.contains('rail-wide') || innerWidth < 700 || !el.dataset.tip) return;
+    const r = el.getBoundingClientRect();
+    tip = Object.assign(document.createElement('div'), { className: 'side-tip', textContent: el.dataset.tip });
+    tip.setAttribute('role', 'tooltip');
+    document.body.append(tip);
+    tip.style.top = `${r.top + r.height / 2}px`;
+    tip.style.left = `${r.right + 12}px`;
+  };
+  const target = (e) => e.target.closest?.('.side [data-tip]');
+  document.addEventListener('mouseover', (e) => { const el = target(e); if (el) show(el); else hide(); });
+  document.addEventListener('focusin', (e) => { const el = target(e); if (el) show(el); else hide(); });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('click', hide);
+  document.addEventListener('scroll', hide, true);
+}
+window.addEventListener('resize', () => { movePill(); revealActive(); });   // oyna kichraysa ham joriy bo'lim ko'rinsin
 
 function chrome(path) {
   const u = state.user;
@@ -180,10 +215,16 @@ act.rail = () => {
   try { localStorage.setItem('sjRail', wide ? '1' : '0'); } catch { /* private rejim */ }
   setTimeout(movePill, 360);
 };
-{ // yon panel boshlang'ich holati: keng ekranda ochiq
-  let wide = innerWidth >= 1100;
-  try { const v = localStorage.getItem('sjRail'); if (v !== null) wide = v === '1'; } catch { /* private rejim */ }
-  document.body.classList.toggle('rail-wide', wide);
+{ // `rail-wide` — panel HAQIQATAN keng degani: 1100px dan tor ekranda u har doim yig'ilgan, tanlov esa saqlanib qoladi
+  const roomy = matchMedia('(min-width: 1100px)');
+  const apply = () => {
+    let wide = roomy.matches;
+    try { if (localStorage.getItem('sjRail') === '0') wide = false; } catch { /* private rejim */ }
+    document.body.classList.toggle('rail-wide', wide);
+    movePill();
+  };
+  roomy.addEventListener('change', apply);
+  apply();
 }
 // dock ustidan tepaga surish — launcher ochiladi
 { let y0 = null;
@@ -193,7 +234,7 @@ act.rail = () => {
 /** Buyruqlar paneli ro'yxati: foydalanuvchi roliga mos sahifalar + umumiy amallar. */
 function paletteItems() {
   const u = state.user, dark = window.sjTheme.resolved() === 'dark';
-  const pages = u ? allItems(u.role) : [['/', 'home', 'Bosh sahifa'], ['/services', 'tag', 'Xizmatlar'], ['/app', 'download', 'Ilovani yuklab olish'], ['/login', 'user', 'Kirish'], ['/register', 'plus', "Ro'yxatdan o'tish"]];
+  const pages = u ? allItems(u.role) : [['/', 'home', 'Bosh sahifa'], ['/services', 'tag', 'Xizmatlar'], ['/demo', 'info', "Qo'llanma"], ['/app', 'download', 'Ilovani yuklab olish'], ['/login', 'user', 'Kirish'], ['/register', 'plus', "Ro'yxatdan o'tish"]];
   const items = pages.map(([p, ic, label]) => ({ ic, label: t(label), hint: t('Sahifa'), run: () => go(p) }));
   if (u?.role === 'customer') items.unshift({ ic: 'plus', label: t('Yangi buyurtma'), hint: t('Amal'), run: () => go('/order') });
   items.push({ ic: dark ? 'sun' : 'moon', label: dark ? t("Yorug' rejim") : t("Qorong'i rejim"), hint: t('Amal'), keys: 'theme dark light', run: () => act.theme() });
@@ -203,6 +244,8 @@ function paletteItems() {
   return items;
 }
 
+// jadvallar keyinroq to'ldirilishi ham mumkin (masalan, xarita yonidagi tumanlar), shuning uchun kuzatib boriladi
+new MutationObserver(() => labelTables(main)).observe(main, { childList: true, subtree: true });
 let renderToken = 0;
 let shownPath = null;
 async function render() {
@@ -286,6 +329,7 @@ act['modal-close'] = () => closeModal();
 act.palette = () => openPalette(paletteItems);
 act.logout = async (el, ev) => {
   ev.preventDefault();
+  stopShare();                                     // chiqishdan keyin joylashuv yuborilmaydi
   try { await post('/api/auth/logout'); } catch { /* chiqish baribir davom etadi */ }
   state.user = null; state.unread = 0;
   go('/');

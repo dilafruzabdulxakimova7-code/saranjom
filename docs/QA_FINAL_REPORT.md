@@ -1,5 +1,22 @@
 # Yakuniy sifat hisoboti
 
+## Yangilanish: 2026-12-20 (xarita, to‘lovlar, shartnomalar, maket)
+
+Lokal serverda, demo ma’lumot bilan. Commit, push va deploy qilinmagan.
+
+| Tekshiruv | Natija |
+|---|---|
+| `pytest` | **277 o‘tdi, 0 xato** |
+| `tracking.js` (xarita, joylashuv ulashish va to‘xtatish, manzil nuqtasi, chop etish, shartnoma, hisob-kitob) | **15/15** |
+| `sidebar.js` (menyuni yig‘ish: uch rol, kompyuter, planshet, past ekran) | **42/42** |
+| Eski brauzer testlari (settings, drawers, palette, wizard, passkey, pwa, dashboards, applicant, progress, auth) | hammasi o‘tdi |
+| `layout-audit.js` (8 kenglik × 3 til × hamma rol) | 1656 ko‘rinish, **0 topilma** (boshida 868 qayd, ko‘pi tekshirgichning yolg‘on signali) |
+| `performance.js` | LCP 220–370 ms, CLS 0.000 |
+
+Tekshirilmagan: haqiqiy telefon qurilmalari, haqiqiy GPS bilan yo‘lda yurish, real email yuborish, jonli server.
+
+Pastdagi bo‘limlar 2026-12-19 dagi avvalgi bosqichga tegishli.
+
 Sana: 2026-12-19. Branch: `release/saranjom-glass` (commit qilinmagan). Barcha tekshiruv **lokal** serverda, demo ma’lumot bilan; jonli sayt, Render, Supabase, Docker tegilmagan.
 
 ## Avtomatik testlar — `pytest`: **235 o‘tdi, 0 xato** (~2 daqiqa)

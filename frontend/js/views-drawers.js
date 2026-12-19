@@ -19,7 +19,7 @@ const bookRow = (b, who = '') => html`<button type="button" class="dr-row" data-
 const list = (items, fn) => (items.length ? html`${items.map(fn)}` : none());
 const personRow = (u, hint) => html`<button type="button" class="dr-row" data-drawer="user" data-arg="${u.id}"><span class="dr-main"><b>${u.full_name}</b><small>${u.email}</small></span><span class="dr-side">${hint}</span></button>`;
 const bars = (items, key = 'count') => { const max = Math.max(1, ...items.map((x) => x[key])); return items.length ? html`<ul class="dr-bars">${items.map((x) => html`<li><div class="row between"><span>${loc(x)}</span><b>${key === 'total' ? money(x.total) : x[key]}</b></div><span class="fbar"><i style="width:${Math.round((x[key] / max) * 100)}%"></i></span></li>`)}</ul>` : none(); };
-const goLink = (path, label) => html`<a class="btn" href="#${path}" data-act="drawer-close">${label}</a>`;
+const goLink = (path, label, cls = '') => html`<a class="btn ${cls}" href="#${path}" data-act="drawer-close">${label}</a>`;
 
 export const DRAWERS = {
   // ---- buyurtma (barcha rollar) ----
@@ -35,7 +35,7 @@ export const DRAWERS = {
         ${b.price_breakdown ? html`${section(t('Narx'))}${quoteTable({ total: b.price_total, lines: b.price_breakdown }, cat.extras)}` : ''}
         ${b.review ? html`${section(t('Baho'))}<div class="stars">${stars(b.review.rating)}</div><p>${b.review.comment || ''}</p>` : ''}
         ${b.events?.length ? html`${section(t('Holat tarixi'))}${timeline(b.events)}` : ''}
-        <div class="dr-actions">${goLink(bookingPath(b.id), t("To'liq ochish"))}${b.cleaner && b.customer || role !== 'admin' ? html`<a class="btn ghost" href="#/chat/${b.id}" data-act="drawer-close">${icon('chat', 18)} ${t('Chat')}</a>` : ''}</div>` };
+        <div class="dr-actions">${goLink(bookingPath(b.id), t("To'liq ochish"))}${role !== 'cleaner' && b.status !== 'cancelled' ? goLink(`/doc/contract/${b.id}`, t('Shartnoma'), 'ghost') : ''}${b.status === 'completed' ? goLink(`/doc/act/${b.id}`, t('Dalolatnoma'), 'ghost') : ''}${b.cleaner && b.customer || role !== 'admin' ? html`<a class="btn ghost" href="#/chat/${b.id}" data-act="drawer-close">${icon('chat', 18)} ${t('Chat')}</a>` : ''}</div>` };
   },
 
   // ---- admin: bosh sahifa ko'rsatkichlari ----
@@ -70,7 +70,7 @@ export const DRAWERS = {
     const { user: u } = await get(`/api/admin/users/${id}`);
     const st = u.stats || {};
     return { ic: 'user', title: u.full_name, subtitle: `${u.email}${u.phone ? ' · ' + u.phone : ''}`,
-      html: html`<div class="row gap wrap"><span class="badge info">${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Administrator' }[u.role])}</span>${u.is_active ? '' : html`<span class="badge bad">${t('bloklangan')}</span>`}${u.is_demo ? html`<span class="badge">demo</span>` : ''}${u.level ? levelBadge(u.level.level) : ''}</div>
+      html: html`<div class="row gap wrap"><span class="badge info">${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Administrator' }[u.role])}</span>${u.is_active ? '' : html`<span class="badge bad">${t('bloklangan')}</span>`}${u.is_demo ? html`<span class="badge">${t('demo')}</span>` : ''}${u.level ? levelBadge(u.level.level) : ''}</div>
         ${u.block_reason ? html`<p class="dr-note">${u.block_reason}</p>` : ''}
         <div class="dr-stats" style="margin-top:14px">${stat(t('Buyurtmalar'), fmtNum(st.bookings || 0))}${stat(t('Bajarilgan'), fmtNum(st.completed || 0))}${u.role === 'cleaner' ? stat(t('Topgan'), money(st.earned || 0)) : stat(t('Jami sarflangan'), money(st.spent || 0))}${u.rating?.avg ? stat(t('Reyting'), `${u.rating.avg} ★`) : ''}</div>
         ${section(t("Ma'lumotlar"))}${kv([[t("Ro'yxatdan o'tgan"), fmtStamp(u.created_at)], [t('Oxirgi faollik'), u.last_seen ? fmtStamp(u.last_seen) : '—'], [t('Til'), { uz: "O'zbekcha", ru: 'Русский', en: 'English' }[u.lang]], u.cleaner && [t('Tajriba'), `${u.cleaner.experience_years} ${t('yil')}`], u.cleaner && [t('Hududlar'), (u.areas || []).length], u.documents && [t('Hujjatlar'), u.documents.length ? u.documents.map((d) => t({ id_card: 'Shaxsni tasdiqlovchi hujjat', photo: 'Fotosurat', reference: 'Tavsiyanoma' }[d.kind])).join(', ') : '—'], [t('Shikoyatlar'), u.complaints]])}

@@ -37,7 +37,7 @@ const group = async (page, g) => (await api(page, '/api/admin/settings/all')).gr
   // ---------- administrator: kategoriyalar va saqlash ----------
   await p.goto(`${BASE}/#/admin/settings?s=booking`);
   await p.waitForSelector('.set-form');
-  check('settings are split into 10 categories (+ search)', (await p.locator('.set-cat').count()) === 10 && (await p.locator('.set-search input').count()) === 1, String(await p.locator('.set-cat').count()));
+  check('settings are split into 12 categories (+ search)', (await p.locator('.set-cat').count()) === 12 && (await p.locator('.set-search input').count()) === 1, String(await p.locator('.set-cat').count()));
   check('save is disabled until something changes', await p.locator('.set-form [type="submit"]').isDisabled());
   await p.fill('input[name="late_refund_percent"]', '30');
   check('a change is noticed (unsaved chip, save enabled)', (await p.locator('.set-state').textContent()).length > 3 && !(await p.locator('.set-form [type="submit"]').isDisabled()));

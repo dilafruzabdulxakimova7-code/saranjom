@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from .config import settings
-from . import checklists
+from . import checklists, geo
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -295,6 +295,42 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 CREATE INDEX IF NOT EXISTS ix_payments_booking ON payments(booking_id);
 
+CREATE TABLE IF NOT EXISTS booking_locations (
+    booking_id INTEGER PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE,
+    cleaner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lat        REAL    NOT NULL,
+    lng        REAL    NOT NULL,
+    accuracy   REAL,
+    source     TEXT    NOT NULL DEFAULT 'gps' CHECK (source IN ('gps', 'demo')),
+    start_lat  REAL,
+    start_lng  REAL,
+    updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Platforma va tozalovchi o'rtasida tizimdan TASHQARIDA qilingan o'tkazmalar qaydi.
+-- amount > 0: platforma tozalovchiga to'ladi; amount < 0: tozalovchi platformaga komissiya topshirdi.
+CREATE TABLE IF NOT EXISTS settlements (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    cleaner_id INTEGER NOT NULL REFERENCES users(id),
+    amount     INTEGER NOT NULL CHECK (amount != 0),
+    method     TEXT    NOT NULL CHECK (method IN ('bank', 'card', 'cash')),
+    note       TEXT,
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS ix_settlements_cleaner ON settlements(cleaner_id);
+
+CREATE TABLE IF NOT EXISTS agreements (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind        TEXT    NOT NULL CHECK (kind IN ('cleaner_partner')),
+    version     INTEGER NOT NULL,
+    full_name   TEXT    NOT NULL,
+    ip          TEXT,
+    accepted_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, kind, version)
+);
+
 CREATE TABLE IF NOT EXISTS favorites (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
@@ -394,16 +430,20 @@ DEFAULT_SETTINGS = {
                 "maintenance": False, "maintenance_uz": "", "maintenance_ru": "", "maintenance_en": ""},
     "cleaners": {"require_documents": False},
     "notifications": {"admin_application": True, "admin_complaint": True, "admin_contact": True},
+    "map": {"tracking_enabled": True, "tracking_window_hours": 3, "tiles_enabled": True},
+    "contracts": {"company_name": "SARANJOM", "company_inn": "", "company_address": "", "company_director": "", "company_bank": "",
+                  "offer_version": 1, "require_partner_agreement": False},
     "content": {"announcement_on": False, "announcement_kind": "info", "announcement_uz": "", "announcement_ru": "", "announcement_en": "",
                 "terms_uz": "", "terms_ru": "", "terms_en": "", "privacy_uz": "", "privacy_ru": "", "privacy_en": ""},
 }
-PUBLIC_SETTINGS = ("booking", "contact", "general")
+PUBLIC_SETTINGS = ("booking", "contact", "general", "map")
 
 # Eski bazaga (jumladan zaxiradan tiklanganiga) keyin qo'shilgan ustunlar
 _TEXT = "TEXT NOT NULL DEFAULT ''"
 ADDED_COLUMNS = (("sessions", "expires_at", "TEXT"), ("areas", "name_en", _TEXT), ("services", "name_en", _TEXT), ("services", "desc_en", _TEXT),
                  ("extras", "name_en", _TEXT), ("bookings", "service_name_en", _TEXT), ("bookings", "area_name_en", _TEXT),
-                 ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"))
+                 ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"), ("areas", "lat", "REAL"), ("areas", "lng", "REAL"), ("addresses", "lat", "REAL"), ("addresses", "lng", "REAL"),
+                 ("bookings", "addr_lat", "REAL"), ("bookings", "addr_lng", "REAL"), ("bookings", "terms", "TEXT"))
 
 
 def connect() -> sqlite3.Connection:
@@ -505,6 +545,8 @@ def init_db() -> None:
             for i, e in enumerate(EXTRAS, 1):
                 con.execute("INSERT INTO extras (slug, name_uz, name_ru, price, minutes, sort) VALUES (?, ?, ?, ?, ?, ?)", (*e, i))
         _english_names(con)
+        for slug, (lat, lng) in geo.AREA_CENTERS.items():
+            con.execute("UPDATE areas SET lat = ?, lng = ? WHERE slug = ? AND lat IS NULL", (lat, lng, slug))
         checklists.backfill(con)
         for k, v in DEFAULT_SETTINGS.items():
             con.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, json.dumps(v)))

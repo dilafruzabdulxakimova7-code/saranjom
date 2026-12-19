@@ -6,6 +6,7 @@ import { quoteTable } from './views-public.js';
 import { etaText, liveCard, photosCard, tracker, watch } from './views-progress.js';
 import { monthlyChart, photo, ring } from './ui.js';
 import { servicePhoto } from './views-home.js';
+import { mountPicker, mountTrack, pinPicker, trackCard } from './views-track.js';
 
 const setupSteps = (s, d) => [
   ['pin', t("Manzil qo'shing"), s.addresses > 0, '/customer/addresses'], ['plus', t('Birinchi buyurtmani bering'), s.bookings > 0, '/order'],
@@ -59,6 +60,7 @@ async function bookingDetail({ params }) {
   return { title: `№${b.id}`, html: html`<div class="row gap"><a class="btn ghost sm" href="#/customer/bookings">← ${t('Orqaga')}</a></div>
     <div class="row between wrap"><h1>№${b.id} · ${loc(b, 'service_name')}</h1>${statusBadge(b.status)}</div>
     ${tracker(b)}
+    ${trackCard(b)}
     <div class="grid two-col"><div>
       ${liveCard(b, 'customer')}${photosCard(b, 'customer')}
       <div class="card">${detailTable(b)}</div>
@@ -72,11 +74,13 @@ async function bookingDetail({ params }) {
         ${b.status === 'completed' && !b.confirmed_at ? html`<button class="btn" data-act="confirm-work" data-id="${b.id}">✓ ${t('Ish yaxshi bajarildi')}</button>` : ''}
         ${['completed', 'cancelled'].includes(b.status) ? html`<button class="btn ghost" data-act="rebook" data-id="${b.id}">${icon('repeat', 18)} ${t('Qayta buyurtma')}</button>` : ''}
         ${b.status !== 'cancelled' && b.status !== 'pending' ? html`<button class="btn ghost" data-act="receipt-open" data-id="${b.id}">${icon('print', 18)} ${t('Chek')}</button>` : ''}
-        ${canCancel ? html`<button class="btn ghost danger-t" data-act="cancel-open" data-id="${b.id}" data-status="${b.status}" data-when="${b.scheduled_at}" data-paid="${b.payment_status}" data-method="${b.payment_method}">${t('Bekor qilish')}</button>` : ''}
+        ${b.status !== 'cancelled' ? html`<a class="btn ghost" href="#/doc/contract/${b.id}">${icon('log', 18)} ${t('Shartnoma')}</a>` : ''}
+        ${b.status === 'completed' ? html`<a class="btn ghost" href="#/doc/act/${b.id}">${icon('check', 18)} ${t('Dalolatnoma')}</a>` : ''}
+        ${canCancel ? html`<button class="btn ghost danger-t" data-act="cancel-open" data-id="${b.id}" data-status="${b.status}" data-when="${b.scheduled_at}" data-paid="${b.payment_status}" data-method="${b.payment_method}" data-hours="${b.terms.free_cancel_hours}" data-refund="${b.terms.late_refund_percent}">${t('Bekor qilish')}</button>` : ''}
         ${b.cleaner && !b.complaint ? html`<button class="btn ghost" data-act="complain-open" data-id="${b.id}">⚑ ${t('Shikoyat')}</button>` : ''}
         ${b.complaint ? html`<span class="badge">${t('Shikoyat')}: ${t({ open: 'ochiq', in_review: "ko'rib chiqilmoqda", resolved: 'hal qilindi', rejected: 'rad etildi' }[b.complaint.status])}</span>` : ''}
       </div>
-      ${b.complaint?.resolution ? html`<div class="card"><b>${t('Administrator qarori')}:</b> ${b.complaint.resolution}</div>` : ''}</div></div>`, mount: () => watch(b, 'customer') };
+      ${b.complaint?.resolution ? html`<div class="card"><b>${t('Administrator qarori')}:</b> ${b.complaint.resolution}</div>` : ''}</div></div>`, mount: () => { watch(b, 'customer'); mountTrack(b, 'customer'); } };
 }
 
 const reviewBlock = (b) => b.review ? html`<div class="card"><h3>${t('Sizning bahoyingiz')}</h3><div class="stars">${stars(b.review.rating)}</div>${b.review.comment ? html`<p>${b.review.comment}</p>` : ''}</div>`
@@ -93,12 +97,11 @@ forms.review = async (form) => {
 };
 act['confirm-work'] = async (el) => { await post(`/api/bookings/${el.dataset.id}/confirm`); toast(t('Tasdiqlandi')); refresh(); };
 act['cancel-open'] = async (el) => {
-  const cat = await loadCatalog();
-  const hrs = cat.settings.booking.free_cancel_hours;
+  const hrs = +el.dataset.hours;                     // buyurtma shartnomasidagi shartlar
   const late = el.dataset.status === 'accepted' && (new Date(el.dataset.when.replace(' ', 'T') + '+05:00') - Date.now()) / 3600000 < hrs;
   const online = el.dataset.method === 'test_card' && el.dataset.paid === 'paid';
   modal(html`<form data-form="cancel" data-id="${el.dataset.id}" class="form"><h3>${t('Buyurtmani bekor qilasizmi?')}</h3>
-    ${late ? html`<p class="warn-box">${t('Ishga {n} soatdan kam qolgan: onlayn to\'langan summaning 50% qaytariladi.', { n: hrs })}</p>` : online ? html`<p class="ok-box">${t("To'langan summa to'liq qaytariladi.")}</p>` : ''}
+    ${late ? html`<p class="warn-box">${t('Ishga {n} soatdan kam qolgan: onlayn to\'langan summaning {p}% qaytariladi.', { n: hrs, p: el.dataset.refund })}</p>` : online ? html`<p class="ok-box">${t("To'langan summa to'liq qaytariladi.")}</p>` : ''}
     <label class="field"><span>${t('Sabab (ixtiyoriy)')}</span><textarea name="reason" maxlength="300" rows="2"></textarea></label><p class="form-err" hidden></p>
     <div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Yo\'q')}</button><button class="btn danger" type="submit">${t('Ha, bekor qilish')}</button></div></form>`);
 };
@@ -115,7 +118,7 @@ forms.complain = async (form) => { await post(`/api/bookings/${form.dataset.id}/
 async function addresses() {
   const [r, cat] = await Promise.all([get('/api/addresses'), loadCatalog()]);
   return { title: t('Manzillarim'), html: html`<h1>${t('Manzillarim')}</h1>
-    ${r.items.map((a) => html`<div class="card row-card"><div><b>${a.label}</b><small>${loc(a, 'area_name')} · ${a.street}${a.apartment ? ', ' + a.apartment : ''}</small>${a.notes ? html`<small>${a.notes}</small>` : ''}</div><div class="row gap"><button class="btn ghost sm" data-act="addr-edit" data-id="${a.id}">${t('Tahrirlash')}</button><button class="btn ghost sm danger-t" data-act="addr-del" data-id="${a.id}">${t("O'chirish")}</button></div></div>`)}
+    ${r.items.map((a) => html`<div class="card row-card"><div><b>${a.label}</b><small>${loc(a, 'area_name')} · ${a.street}${a.apartment ? ', ' + a.apartment : ''}</small>${a.lat != null ? html`<small class="pinned">${icon('pin', 14)} ${t('Xaritada belgilangan')}</small>` : ''}${a.notes ? html`<small>${a.notes}</small>` : ''}</div><div class="row gap"><button class="btn ghost sm" data-act="addr-edit" data-id="${a.id}">${t('Tahrirlash')}</button><button class="btn ghost sm danger-t" data-act="addr-del" data-id="${a.id}">${t("O'chirish")}</button></div></div>`)}
     ${r.items.length ? '' : empty(t("Saqlangan manzil yo'q"))}
     <button class="btn" data-act="addr-edit" data-id="0">+ ${t("Manzil qo'shish")}</button>`, mount: () => { window.__addr = r.items; } };
 }
@@ -127,11 +130,13 @@ act['addr-edit'] = async (el) => {
     <label class="field"><span>${t('Tuman')}</span><select name="area_id">${cat.areas.map((x) => html`<option value="${x.id}" ${x.id === a.area_id ? 'selected' : ''}>${loc(x)}</option>`)}</select></label>
     <label class="field"><span>${t("Ko'cha va uy")}</span><input name="street" value="${a.street}" required minlength="3" maxlength="160"></label>
     <div class="two"><label class="field"><span>${t('Xonadon / ofis')}</span><input name="apartment" value="${a.apartment || ''}" maxlength="40"></label><label class="field"><span>${t("Qo'shimcha")}</span><input name="notes" value="${a.notes || ''}" maxlength="300"></label></div>
+    ${pinPicker(a)}
     <p class="form-err" hidden></p><div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn" type="submit">${t('Saqlash')}</button></div></form>`);
+  mountPicker(cat, document.querySelector('form[data-form="addr"]'));
 };
 forms.addr = async (form) => {
   const d = formData(form);
-  const body = { label: d.label, area_id: +d.area_id, street: d.street, apartment: d.apartment || undefined, notes: d.notes || undefined };
+  const body = { label: d.label, area_id: +d.area_id, street: d.street, apartment: d.apartment || undefined, notes: d.notes || undefined, ...(d.lat ? { lat: +d.lat, lng: +d.lng } : {}) };
   if (+form.dataset.id) await put(`/api/addresses/${form.dataset.id}`, body); else await post('/api/addresses', body);
   closeModal(); toast(t('Saqlandi')); refresh();
 };

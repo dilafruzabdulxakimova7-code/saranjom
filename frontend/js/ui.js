@@ -46,6 +46,14 @@ export function effects(root = document) {
   items.forEach((el, i) => { el.style.setProperty('--i', i % 6); seen.observe(el); });
 }
 
+/** Tor ekranda jadval qatorlari kartochkaga aylanadi (CSS): har katakka o'z ustuni nomi yoziladi. */
+export function labelTables(root) {
+  for (const table of root.querySelectorAll('table.tbl')) {
+    const names = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    for (const tr of table.tBodies[0]?.rows || []) [...tr.cells].forEach((td, i) => { if (td.dataset.label === undefined) td.dataset.label = names[i] || ''; });
+  }
+}
+
 /** Foiz halqasi: qiymat markazda yoziladi. */
 export const ring = (pct, label = '', size = 76) => {
   const r = 15.9155, v = Math.max(0, Math.min(100, Math.round(pct)));

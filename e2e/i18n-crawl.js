@@ -5,11 +5,11 @@ const LANG = process.argv[2] || 'en';
 const WIDTH = +(process.argv[3] || 1280);
 const USERS = { anon: null, customer: 'malika@saranjom.uz', cleaner: 'nodira@saranjom.uz', admin: 'admin@saranjom.uz', applicant: 'dilnoza@saranjom.uz' };
 const PAGES = {
-  anon: ['/', '/services', '/login', '/register', '/register?role=cleaner', '/forgot', '/terms', '/order', '/order?service=1'],
-  customer: ['/customer', '/order?service=2', '/customer/bookings', '/customer/bookings?g=past', '/customer/bookings/:first', '/customer/addresses', '/chat', '/notifications', '/account'],
-  cleaner: ['/cleaner', '/cleaner/offers', '/cleaner/jobs', '/cleaner/jobs?g=past', '/cleaner/jobs/:first', '/cleaner/schedule', '/cleaner/earnings', '/cleaner/profile', '/cleaner/reviews', '/notifications', '/account', '/chat'],
+  anon: ['/', '/services', '/login', '/register', '/register?role=cleaner', '/forgot', '/terms', '/order', '/order?service=1', '/demo', '/privacy'],
+  customer: ['/customer', '/order?service=2', '/customer/bookings', '/customer/bookings?g=past', '/customer/bookings/:first', '/customer/addresses', '/customer/payments', '/customer/documents', '/doc/contract/:first', '/chat', '/notifications', '/account'],
+  cleaner: ['/cleaner', '/cleaner/offers', '/cleaner/jobs', '/cleaner/jobs?g=past', '/cleaner/jobs/:first', '/cleaner/schedule', '/cleaner/earnings', '/cleaner/profile', '/cleaner/reviews', '/cleaner/payouts', '/cleaner/documents', '/doc/partner', '/notifications', '/account', '/chat'],
   applicant: ['/cleaner', '/cleaner/profile'],
-  admin: ['/admin', '/admin/analytics', '/admin/analytics?d=7', '/admin/bookings', '/admin/bookings/:first', '/admin/cleaners', '/admin/users', '/admin/catalog', '/admin/catalog?k=extras', '/admin/catalog?k=areas', '/admin/settings', '/admin/complaints', '/admin/reviews', '/admin/payments', '/admin/messages', '/admin/audit', '/chat', '/account'],
+  admin: ['/admin', '/admin/analytics', '/admin/analytics?d=7', '/admin/bookings', '/admin/bookings/:first', '/admin/cleaners', '/admin/users', '/admin/catalog', '/admin/catalog?k=extras', '/admin/catalog?k=areas', '/admin/settings', '/admin/complaints', '/admin/reviews', '/admin/payments', '/admin/messages', '/admin/audit', '/admin/map', '/admin/payouts', '/admin/contracts', '/admin/settings?s=map', '/admin/settings?s=contracts', '/chat', '/account'],
 };
 // words that only appear in Uzbek UI text (demo data such as names and comments is filtered below)
 const UZ = /\b(va|uchun|bilan|yo'q|kerak|bo'lsa|qilish|tanlang|buyurtma\w*|tozalovchi\w*|xizmat\w*|narx\w*|mijoz\w*|manzil\w*|kiriting|yuborish|saqlash|bekor|tasdiq\w*|ro'yxat\w*|sozlam\w*|hisob\w*|kutilmoqda|bajarildi|yakunlandi|tuman\w*|hudud\w*|parol\w*|telefon)\b|[a-z][ʻ'’][a-z]/i;

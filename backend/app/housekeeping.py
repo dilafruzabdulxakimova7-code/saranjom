@@ -22,6 +22,7 @@ def expire_stale() -> int:
             add_event(db, b["id"], "expired")
             notify(db, b["customer_id"], "booking_expired", f"/#/customer/bookings/{b['id']}", number=b["id"])
             n += 1
+        db.execute("DELETE FROM booking_locations WHERE updated_at < datetime('now', '-1 day')")      # joylashuv uzoq saqlanmaydi
     return n
 
 

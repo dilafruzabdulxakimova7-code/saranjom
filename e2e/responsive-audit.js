@@ -11,11 +11,11 @@ const PASSWORD = 'Saranjom-2026';
 const THEME = process.env.THEME || 'light';
 const UILANG = process.env.UILANG || 'uz';
 const ROLES = {
-  anon: { login: null, pages: ['/', '/services', '/login', '/register', '/register?role=cleaner', '/forgot', '/terms', '/order', '/order?service=2'] },
-  customer: { login: 'malika@saranjom.uz', pages: ['/customer', '/order', '/order?service=2', '/customer/bookings', '/customer/bookings/:first', '/customer/addresses', '/chat', '/notifications', '/account'] },
-  cleaner: { login: 'nodira@saranjom.uz', pages: ['/cleaner', '/cleaner/offers', '/cleaner/jobs', '/cleaner/jobs/:first', '/cleaner/schedule', '/cleaner/earnings', '/cleaner/profile', '/cleaner/reviews', '/notifications', '/account'] },
+  anon: { login: null, pages: ['/', '/services', '/login', '/register', '/register?role=cleaner', '/forgot', '/terms', '/order', '/order?service=2', '/demo'] },
+  customer: { login: 'malika@saranjom.uz', pages: ['/customer', '/order', '/order?service=2', '/customer/bookings', '/customer/bookings/:first', '/customer/addresses', '/customer/payments', '/customer/documents', '/chat', '/notifications', '/account'] },
+  cleaner: { login: 'nodira@saranjom.uz', pages: ['/cleaner', '/cleaner/offers', '/cleaner/jobs', '/cleaner/jobs/:first', '/cleaner/schedule', '/cleaner/earnings', '/cleaner/profile', '/cleaner/reviews', '/cleaner/payouts', '/cleaner/documents', '/doc/partner', '/notifications', '/account'] },
   applicant: { login: 'dilnoza@saranjom.uz', pages: ['/cleaner', '/cleaner/offers', '/cleaner/profile'] },
-  admin: { login: 'admin@saranjom.uz', pages: ['/admin', '/admin/analytics', '/admin/bookings', '/admin/cleaners', '/admin/users', '/admin/catalog', '/admin/settings', '/admin/complaints', '/admin/reviews', '/admin/payments', '/admin/messages', '/admin/audit', '/chat', '/account'] },
+  admin: { login: 'admin@saranjom.uz', pages: ['/admin', '/admin/analytics', '/admin/bookings', '/admin/cleaners', '/admin/users', '/admin/catalog', '/admin/settings', '/admin/complaints', '/admin/reviews', '/admin/payments', '/admin/messages', '/admin/audit', '/admin/map', '/admin/payouts', '/admin/contracts', '/chat', '/account'] },
 };
 
 const probe = (vw) => {

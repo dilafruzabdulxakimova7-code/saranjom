@@ -254,6 +254,7 @@ register_limiter = RateLimiter(settings.REGISTER_PER_HOUR, 3600)
 message_limiter = RateLimiter(30, 60)
 booking_limiter = RateLimiter(20, 3600)
 contact_limiter = RateLimiter(5, 3600)
+location_limiter = RateLimiter(30, 60)          # joylashuv yangilanishi: tozalovchiga daqiqada 30 ta
 test_email_limiter = RateLimiter(5, 3600)
 
 

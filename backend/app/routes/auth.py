@@ -317,6 +317,9 @@ async def delete_account(request: Request):
             raise HTTPException(409, tr("Faol buyurtmalar bor. Avval ularni yakunlang yoki bekor qiling"))
         # Buyurtma tarixi (moliyaviy yozuvlar) saqlanadi, shaxsiy ma'lumotlar anonimlashtiriladi
         anon = f"deleted-{user['id']}-{secrets.token_hex(4)}@deleted.invalid"
+        db.execute("DELETE FROM booking_locations WHERE cleaner_id = ?", (user["id"],))
+        db.execute("UPDATE agreements SET full_name = '', ip = NULL WHERE user_id = ?", (user["id"],))           # rozilik fakti qoladi, shaxsiy ma'lumot emas
+        db.execute("UPDATE bookings SET addr_lat = NULL, addr_lng = NULL WHERE customer_id = ?", (user["id"],))      # anonim hisobda aniq nuqta qolmaydi
         db.execute("UPDATE users SET full_name = ?, email = ?, phone = NULL, phone_norm = NULL, password_hash = ?, is_active = 0, deleted_at = datetime('now') WHERE id = ?",
                    (tr("O'chirilgan foydalanuvchi"), anon, hash_password(secrets.token_urlsafe(24)), user["id"]))
         db.execute("DELETE FROM addresses WHERE user_id = ?", (user["id"],))

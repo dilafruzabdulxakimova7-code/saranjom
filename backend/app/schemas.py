@@ -2,13 +2,21 @@
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from . import geo
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
 
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+def _point(lat, lng) -> None:
+    """Koordinata juft bo'lishi va O'zbekiston atrofida bo'lishi shart."""
+    if (lat is None) != (lng is None) or (lat is not None and not geo.valid_point(lat, lng)):
+        raise ValueError("Joylashuv noto'g'ri")
 
 
 def _email(v: str) -> str:
@@ -98,6 +106,25 @@ class AddressIn(Strict):
     street: str = Field(min_length=3, max_length=160)
     apartment: Optional[str] = Field(default=None, max_length=40)
     notes: Optional[str] = Field(default=None, max_length=300)
+    lat: Optional[float] = None                 # xaritada belgilangan nuqta (ixtiyoriy)
+    lng: Optional[float] = None
+
+    @model_validator(mode="after")
+    def _check_point(self):
+        _point(self.lat, self.lng)
+        return self
+
+
+class LocationIn(Strict):
+    lat: float
+    lng: float
+    accuracy: Optional[float] = Field(default=None, ge=0, le=100_000)
+    demo: bool = False                          # namoyish: brauzer simulyatsiya qilgan nuqta
+
+    @model_validator(mode="after")
+    def _check_point(self):
+        _point(self.lat, self.lng)
+        return self
 
 
 class QuoteIn(Strict):
@@ -202,6 +229,30 @@ class ExtraIn(Strict):
     price: int = Field(ge=0, le=100_000_000)
     minutes: int = Field(ge=0, le=600)
     is_active: bool = True
+
+
+class SettlementIn(Strict):
+    amount: int = Field(ge=-1_000_000_000, le=1_000_000_000)     # musbat: tozalovchiga to'landi; manfiy: komissiya qabul qilindi
+    method: Literal["bank", "card", "cash"]
+    note: Optional[str] = Field(default=None, max_length=200)
+
+    @field_validator("amount")
+    @classmethod
+    def _non_zero(cls, v: int) -> int:
+        if v == 0:
+            raise ValueError("Summa 0 bo'lmasligi kerak")
+        return v
+
+
+class AgreementIn(Strict):
+    accept: bool
+
+    @field_validator("accept")
+    @classmethod
+    def _must_agree(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Shartnomani qabul qilish kerak")
+        return v
 
 
 class AreaIn(Strict):

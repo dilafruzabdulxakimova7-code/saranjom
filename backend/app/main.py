@@ -18,7 +18,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from .config import PUBLISHED_DEMO_PASSWORD, settings
 from .db import get_db, init_db
 from .i18n import SUPPORTED, current_lang, detect_lang, tr
-from .routes import account, admin, auth, bookings, documents, passkeys, progress, public
+from .routes import account, admin, auth, billing, bookings, contracts, documents, passkeys, progress, public, tracking
 from .utils import ApiValidationError
 
 log = logging.getLogger("saranjom")
@@ -31,8 +31,8 @@ SECURITY_HEADERS = {
     b"x-content-type-options": b"nosniff",
     b"x-frame-options": b"DENY",
     b"referrer-policy": b"strict-origin-when-cross-origin",
-    b"permissions-policy": b"camera=(), microphone=(), geolocation=()",
-    b"content-security-policy": (b"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+    b"permissions-policy": b"camera=(), microphone=(), geolocation=(self)",     # joylashuv: faqat o'z saytimiz (tozalovchi yo'l ko'rsatishi, manzil belgilash)
+    b"content-security-policy": (b"default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; "
                                  b"connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; "
                                  b"manifest-src 'self'; worker-src 'self'"),
     b"cross-origin-opener-policy": b"same-origin",
@@ -251,7 +251,7 @@ def create_app() -> Starlette:
     routes = [
         Route("/api/health", health),
         Route("/", home), Route("/index.html", home), Route("/robots.txt", robots), Route("/sitemap.xml", sitemap),
-        *auth.routes, *public.routes, *bookings.routes, *documents.routes, *passkeys.routes, *progress.routes, *account.routes, *admin.routes,
+        *auth.routes, *public.routes, *bookings.routes, *documents.routes, *passkeys.routes, *progress.routes, *tracking.routes, *billing.routes, *contracts.routes, *account.routes, *admin.routes,
         Route("/api/{rest:path}", api_not_found, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]),
         *(Route(path, language_address) for code in SUPPORTED for path in (f"/{code}", f"/{code}/{{rest:path}}")),
         Mount("/", StaticFiles(directory=settings.STATIC_DIR, html=True), name="static"),

@@ -38,13 +38,13 @@ def update(a, group, **changes):
 # ---------------- Tuzilma va ochiqlik ----------------
 def test_catalog_exposes_only_the_public_parts():
     s = TestClient(app).get("/api/catalog").json()["settings"]
-    assert set(s) == {"booking", "contact", "general", "announcement"}
+    assert set(s) == {"booking", "contact", "general", "map", "announcement"}
     assert "terms_uz" not in str(s) and "bps" not in str(s) and "admin_application" not in str(s)
 
 
 def test_all_groups_are_listed_for_the_administrator_only():
     a = admin()
-    assert set(groups(a)) == {"general", "contact", "booking", "commission", "cleaners", "notifications", "content"}
+    assert set(groups(a)) == {"general", "contact", "booking", "commission", "cleaners", "notifications", "map", "contracts", "content"}
     assert TestClient(app).get("/api/admin/settings/all").status_code == 401
     customer, _ = make_user()
     assert customer.get("/api/admin/settings/all").status_code == 403

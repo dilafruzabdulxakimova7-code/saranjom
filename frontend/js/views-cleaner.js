@@ -1,9 +1,10 @@
 // Tozalovchi kabineti: panel, takliflar, ishlar, profil, sharhlar.
 import { act, forms, inputs, refresh } from './bus.js';
-import { ApiError, closeModal, confirmBox, del, fmtDate, fmtMin, formData, get, go, html, loadCatalog, loc, modal, money, patch, post, put, shrinkImage, stars, state, statusBadge, t, toast, PAY, PAYSTATE } from './core.js';
+import { ApiError, closeModal, confirmBox, del, fmtDate, fmtMin, formData, get, go, html, icon, loadCatalog, loc, modal, money, patch, post, put, shrinkImage, stars, state, statusBadge, t, toast, PAY, PAYSTATE } from './core.js';
 import { DOC_LABELS, banner, bookingRow, empty, extrasText, timeline } from './views-shared.js';
 import { liveCard, photosCard, tracker, watch } from './views-progress.js';
 import { levelCard, monthlyChart, ratingDist } from './ui.js';
+import { mountTrack, stopShare, trackCard } from './views-track.js';
 
 // Ariza holati: qaysi qadam bajarilgan, hozir nima kutilyapti
 const pendingBox = (p, docs) => {
@@ -58,7 +59,9 @@ async function dashboard() {
     return { title: t('Bosh sahifa'), html: html`<h1>${t('Salom')}, ${state.user.full_name.split(' ')[0]}!</h1>${d.profile ? pendingBox(d.profile, docs) : ''}` };
   }
   const c = d.counts;
-  return { title: t('Bosh sahifa'), html: html`${banner('cleaner', `${t('Salom')}, ${state.user.full_name.split(' ')[0]}!`, d.today.length ? t('Bugun {n} ta ishingiz bor', { n: d.today.length }) : c.offers ? t('{n} ta yangi taklif sizni kutyapti', { n: c.offers }) : t("Hozircha yangi taklif yo'q"),
+  const agreement = await get('/api/agreements/partner');
+  const sign = agreement.accepted ? '' : html`<div class="card notice-card"><div><b>${t('Hamkorlik shartnomasini qabul qiling')}</b><p class="muted">${agreement.required ? t("Qabul qilmaguningizcha yangi ish ololmaysiz") : t('Komissiya va hisob-kitob tartibi shu yerda yozilgan')}</p></div><a class="btn" href="#/doc/partner">${t("O'qish va qabul qilish")}</a></div>`;
+  return { title: t('Bosh sahifa'), html: html`${sign}${banner('cleaner', `${t('Salom')}, ${state.user.full_name.split(' ')[0]}!`, d.today.length ? t('Bugun {n} ta ishingiz bor', { n: d.today.length }) : c.offers ? t('{n} ta yangi taklif sizni kutyapti', { n: c.offers }) : t("Hozircha yangi taklif yo'q"),
     html`<label class="switch"><input type="checkbox" data-change="avail" ${d.profile.is_available ? 'checked' : ''}><span>${t('Ish qabul qilaman')}</span></label><a class="btn" href="#/cleaner/offers">${t('Takliflar')} (${c.offers})</a>`)}
     <div class="kpis"><a class="kpi" href="#/cleaner/offers"><b>${c.offers}</b><span>${t('Yangi takliflar')}</span></a><button type="button" class="kpi drill" data-drawer="upcoming"><b>${c.upcoming}</b><span>${t('Kutilayotgan ishlar')}</span></button>
       <button type="button" class="kpi drill" data-drawer="earn" data-arg=""><b>${money(d.earnings.month)}</b><span>${t('Shu oy daromadi')}</span></button><button type="button" class="kpi drill" data-drawer="rating" data-arg="all"><b>${d.rating.avg ? d.rating.avg + ' ★' : '—'}</b><span>${t('Reyting')} (${d.rating.n})</span></button></div>
@@ -97,6 +100,7 @@ async function jobDetail({ params }) {
   return { title: `№${b.id}`, html: html`<div class="row gap"><a class="btn ghost sm" href="#/cleaner/jobs">← ${t('Orqaga')}</a></div>
     <div class="row between wrap"><h1>№${b.id} · ${loc(b, 'service_name')}</h1>${statusBadge(b.status)}</div>
     ${tracker(b)}
+    ${trackCard(b)}
     <div class="grid two-col"><div>${liveCard(b, 'cleaner')}${photosCard(b, 'cleaner')}<div class="card"><table class="mini">
       <tr><td>${t('Vaqt')}</td><td>${fmtDate(b.scheduled_at)} (${fmtMin(b.duration_min)})</td></tr><tr><td>${t('Hudud')}</td><td>${loc(b, 'area_name')}</td></tr>
       ${b.address ? html`<tr><td>${t('Manzil')}</td><td>${b.address.street}${b.address.apartment ? ', ' + b.address.apartment : ''}${b.address.notes ? html`<br><small>${b.address.notes}</small>` : ''}</td></tr>` : ''}
@@ -110,7 +114,8 @@ async function jobDetail({ params }) {
       <div class="row gap wrap">
         ${b.status === 'accepted' ? html`<button class="btn" data-act="job-start" data-id="${b.id}">▶ ${t('Ishni boshlash')}</button><button class="btn ghost" data-act="job-release" data-id="${b.id}">${t('Voz kechish')}</button>` : ''}
         ${b.status === 'in_progress' ? html`<button class="btn" data-act="job-complete" data-id="${b.id}" data-open="${b.progress.total - b.progress.done}" data-after="${(b.photos || []).filter((p) => p.kind === 'after').length}">✓ ${t('Ishni yakunlash')}</button>` : ''}
-        ${!b.complaint && ['accepted', 'in_progress', 'completed'].includes(b.status) ? html`<button class="btn ghost" data-act="complain-open" data-id="${b.id}">⚑ ${t('Shikoyat')}</button>` : ''}</div></div></div>`, mount: () => watch(b, 'cleaner') };
+        ${b.status === 'completed' ? html`<a class="btn ghost" href="#/doc/act/${b.id}">${icon('check', 18)} ${t('Dalolatnoma')}</a>` : ''}
+        ${!b.complaint && ['accepted', 'in_progress', 'completed'].includes(b.status) ? html`<button class="btn ghost" data-act="complain-open" data-id="${b.id}">⚑ ${t('Shikoyat')}</button>` : ''}</div></div></div>`, mount: () => { watch(b, 'cleaner'); mountTrack(b, 'cleaner'); } };
 }
 act['job-start'] = async (el) => { await post(`/api/bookings/${el.dataset.id}/start`); toast(t('Ish boshlandi')); refresh(); };
 act['job-release'] = async (el) => { if (await confirmBox(t("Bu ishdan voz kechasizmi? U boshqa tozalovchilarga ochiladi."), 'Ha')) { await post(`/api/bookings/${el.dataset.id}/release`); toast(t('Bajarildi')); go('/cleaner/jobs'); } };
@@ -118,7 +123,7 @@ act['job-complete'] = (el) => modal(html`<form data-form="complete" data-id="${e
   ${+el.dataset.open ? html`<p class="warn-box">${t("Ro'yxatning {n} ta bandi belgilanmagan", { n: el.dataset.open })}</p>` : ''}${+el.dataset.after ? '' : html`<p class="info-box">${t('Yakunlashdan oldin "Keyin" suratini yuklash tavsiya etiladi')}</p>`}
   <label class="field"><span>${t('Qisqa hisobot (ixtiyoriy)')}</span><textarea name="report" maxlength="1000" rows="3" placeholder="${t('Nima qilindi, mijozga eslatma...')}"></textarea></label><p class="form-err" hidden></p>
   <div class="row end gap"><button type="button" class="btn ghost" data-act="modal-close">${t('Bekor')}</button><button class="btn" type="submit">${t('Yakunlash')}</button></div></form>`);
-forms.complete = async (form) => { const d = formData(form); await post(`/api/bookings/${form.dataset.id}/complete`, { report: d.report || undefined }); closeModal(); toast(t('Ish yakunlandi')); refresh(); };
+forms.complete = async (form) => { const d = formData(form); stopShare(+form.dataset.id); await post(`/api/bookings/${form.dataset.id}/complete`, { report: d.report || undefined }); closeModal(); toast(t('Ish yakunlandi')); refresh(); };
 
 async function profile() {
   const [d, cat, docs] = await Promise.all([get('/api/cleaner/dashboard'), loadCatalog(), get('/api/cleaner/documents')]);

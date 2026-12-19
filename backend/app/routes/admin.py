@@ -143,6 +143,7 @@ async def block_user(request: Request):
         db.execute("UPDATE users SET is_active = ?, block_reason = ? WHERE id = ?", (0 if data.blocked else 1, data.reason if data.blocked else None, uid))
         if data.blocked:
             revoke_user_sessions(db, uid)
+            db.execute("DELETE FROM booking_locations WHERE cleaner_id = ?", (uid,))
             # Bloklangan tozalovchining hali boshlanmagan ishlari boshqalarga ochiladi
             for b in db.execute("SELECT id, customer_id FROM bookings WHERE cleaner_id = ? AND status = 'accepted'", (uid,)).fetchall():
                 db.execute("UPDATE bookings SET cleaner_id = NULL, status = 'pending' WHERE id = ?", (b["id"],))

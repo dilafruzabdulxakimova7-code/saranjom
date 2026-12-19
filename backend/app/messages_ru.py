@@ -112,4 +112,11 @@ RU: dict[str, str] = {
     "Texnik ishlar olib borilmoqda. Buyurtma berish vaqtincha yopiq": "Идут технические работы. Оформление заказов временно закрыто",
     "Tasdiqlashdan oldin shaxsni tasdiqlovchi hujjat va fotosurat yuklanishi kerak": "Перед подтверждением нужно загрузить документ и фото",
     "Sozlamalar guruhi topilmadi": "Группа настроек не найдена",
+    "Namoyish rejimi o'chirilgan": 'Демо-режим выключен',
+    "Joylashuvni kuzatish administrator tomonidan o'chirilgan": 'Отслеживание местоположения отключено администратором',
+    'Bu holatda joylashuv yuborilmaydi': 'В этом статусе местоположение не передаётся',
+    'Joylashuvni ish boshlanishiga {n} soat qolganda yuborish mumkin': 'Местоположение можно передавать за {n} ч до начала работы',
+    'Avval hamkorlik shartnomasini qabul qiling': 'Сначала примите договор о сотрудничестве',
+    "Dalolatnoma ish yakunlangach tayyor bo'ladi": 'Акт будет готов после завершения работы',
+    "Summa qoldiqdan oshmasligi va uning yo'nalishiga mos bo'lishi kerak": 'Сумма не должна превышать остаток и должна совпадать с его направлением',
 }

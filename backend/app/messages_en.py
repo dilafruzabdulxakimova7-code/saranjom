@@ -111,4 +111,11 @@ EN: dict[str, str] = {
     "Texnik ishlar olib borilmoqda. Buyurtma berish vaqtincha yopiq": "Maintenance is under way. Booking is temporarily closed",
     "Tasdiqlashdan oldin shaxsni tasdiqlovchi hujjat va fotosurat yuklanishi kerak": "An ID document and a photo must be uploaded before approval",
     "Sozlamalar guruhi topilmadi": "Settings group not found",
+    "Namoyish rejimi o'chirilgan": 'Demo mode is off',
+    "Joylashuvni kuzatish administrator tomonidan o'chirilgan": 'Location tracking has been turned off by the administrator',
+    'Bu holatda joylashuv yuborilmaydi': 'Location is not shared in this status',
+    'Joylashuvni ish boshlanishiga {n} soat qolganda yuborish mumkin': 'You can share your location {n} hours before the job starts',
+    'Avval hamkorlik shartnomasini qabul qiling': 'Please accept the partnership agreement first',
+    "Dalolatnoma ish yakunlangach tayyor bo'ladi": 'The completion act is available once the job is finished',
+    "Summa qoldiqdan oshmasligi va uning yo'nalishiga mos bo'lishi kerak": 'The amount must not exceed the balance and must match its direction',
 }

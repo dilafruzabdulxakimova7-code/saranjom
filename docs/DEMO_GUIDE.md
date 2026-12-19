@@ -8,7 +8,27 @@ $env:DATA_DIR="$env:TEMP\\saranjom_demo"; $env:APP_ENV="development"; $env:SEED_
 .venv\\Scripts\\python.exe -m uvicorn app.main:app --port 8000      # keyin http://localhost:8000
 ```
 
-Kirish sahifasidagi “Sinov uchun tayyor hisoblar” tugmasi email va parol maydonlarini **to‘ldiradi** (o‘zi kirmaydi) — keyin “Kirish” bosiladi.
+Kirish sahifasidagi “Sinov uchun tayyor hisoblar” tugmasi email va parol maydonlarini **to‘ldiradi** (o‘zi kirmaydi) — keyin “Kirish” bosiladi. Saytning o‘zida **Qo‘llanma** sahifasi bor (`/demo`): sayt qanday ishlashi, hamma demo hisoblar va sinash ssenariysi.
+
+## Demo hisoblar (hammasi to‘qima)
+
+| Email | Rol | Nimani ko‘rsatadi |
+|---|---|---|
+| `admin@saranjom.uz` | administrator | hamma bo‘lim: jonli xarita, hisob-kitob, shartnomalar, sozlamalar |
+| `malika@saranjom.uz` | mijoz | tarix, hozir bajarilayotgan ish va jonli ro‘yxat |
+| `jasur@saranjom.uz` | mijoz | yo‘lda kelayotgan tozalovchini xaritada kuzatish |
+| `aziz@saranjom.uz` | mijoz | rus tilidagi kabinet, shikoyat |
+| `elena@saranjom.uz` | mijoz | onlayn (sinov) to‘lov va qaytarish |
+| `john@saranjom.uz` | mijoz | ingliz tilidagi kabinet |
+| `sardor@saranjom.uz` | tozalovchi | yo‘lga chiqish: joylashuv ulashish va demo yurish |
+| `nodira@saranjom.uz` | tozalovchi | ish jarayonida: ro‘yxat va suratlar |
+| `gulnora@saranjom.uz` | tozalovchi | jadval, daromad, hisob-kitob |
+| `marina@saranjom.uz` | tozalovchi | hamkorlik shartnomasini hali imzolamagan |
+| `dilnoza@saranjom.uz` | tozalovchi | arizasi tasdiq kutmoqda |
+
+Demo ma’lumot bo‘sh bazada yaratiladi. Eski demo bazada server yonganda yetishmayotgan hisoblar va yozuvlar **qo‘shiladi** (mavjud ma’lumot o‘chirilmaydi); production muhitida bunday qilinmaydi.
+
+## Tur
 
 | # | Nimani ko‘rsatish | Qayerda |
 |---|---|---|
@@ -28,5 +48,12 @@ Kirish sahifasidagi “Sinov uchun tayyor hisoblar” tugmasi email va parol may
 | 14 | **Telefon va planshet**: brauzer oynasini 390 px ga toraytiring — suzuvchi pastki menyu; markaziy logotipni bossangiz **to‘liq ekranli bo‘limlar oynasi**; 768–1100 px da ikonkali yon panel (ustiga kelsa izoh) | hamma joyda |
 | 15 | **Ilovani yuklab olish**: yuqoridagi “O‘rnatish” tugmasi yoki menyudagi “Ilovani yuklab olish” — qurilma maketlari, Android/iPhone/kompyuter uchun yo‘riqnoma | `/app` |
 | 16 | **Chek**: tugallangan buyurtmada “Chek” → “Chop etish” (PDF’ga saqlash mumkin) | `/customer/bookings/…` |
+
+| 17 | **Jonli xarita (3 rol):** 1-oynada `jasur@` faol buyurtmani ochadi, 2-oynada (maxfiy rejim) `sardor@` shu ishni ochib “Demo yurish”ni bosadi — mijoz xaritasida belgi harakatlanadi, masofa va taxminiy vaqt yangilanadi. 3-oynada admin “Xarita”da hamma buyurtma va tozalovchilarni ko‘radi | `/customer/bookings/…`, `/cleaner/jobs/…`, `/admin/map` |
+| 18 | **Manzil nuqtasi:** manzil qo‘shishda xaritada bosib uyni belgilang yoki “Men turgan joy” | `/customer/addresses` |
+| 19 | **To‘lov va hisob-kitob:** mijozda to‘lovlar va cheklar; tozalovchida qoldiq (kim kimga qarz); admin o‘tkazmani **qayd etadi** (tizim pul o‘tkazmaydi) | `/customer/payments`, `/cleaner/payouts`, `/admin/payouts` |
+| 20 | **Shartnomalar:** buyurtma shartnomasi, dalolatnoma (ish tugagach), “Chop etish yoki PDF saqlash”; `marina@` hamkorlik shartnomasini qabul qiladi; admin rekvizitlarni Sozlamalarda o‘zgartiradi | `/customer/documents`, `/cleaner/documents`, `/admin/contracts` |
+
+Demo joylashuv 3 daqiqadan keyin “signal yo‘q” bo‘lib ko‘rinadi (haqiqiy kuzatuvdagidek) — “Demo yurish” uni qayta jonlantiradi. Xarita fonidagi rasmlar internet talab qiladi; internetsiz sxematik to‘r ko‘rinadi.
 
 Xavfsizlik savollari uchun: `docs/SECURITY_AUDIT.md`. Nima tayyor emasligi: `docs/KNOWN_ISSUES.md`.

@@ -7,7 +7,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.routing import Route
 
-from .. import checklists
+from .. import checklists, geo
 from ..db import get_db, get_setting, one, rows
 from ..i18n import tr
 from ..pricing import START_EARLY_MINUTES, check_schedule, end_time, next_status
@@ -35,6 +35,44 @@ def cleaner_approved(db, user_id: int) -> bool:
     return bool(r and r["status"] == "approved")
 
 
+def current_terms(db) -> dict:
+    rules = get_setting(db, "booking")
+    return {"free_cancel_hours": rules["free_cancel_hours"], "late_refund_percent": rules["late_refund_percent"]}
+
+
+def terms_of(db, b: dict) -> dict:
+    """Buyurtma berilgan paytdagi shartlar (shartnomada muzlatilgan); eski buyurtmalarda — hozirgi sozlama."""
+    try:
+        stored = json.loads(b["terms"] or "")
+        return {k: stored[k] for k in ("free_cancel_hours", "late_refund_percent")}
+    except (ValueError, KeyError, TypeError):
+        return current_terms(db)
+
+
+def partner_signed(db, user_id: int) -> bool:
+    version = get_setting(db, "contracts")["offer_version"]
+    return bool(db.execute("SELECT 1 FROM agreements WHERE user_id = ? AND kind = 'cleaner_partner' AND version = ?", (user_id, version)).fetchone())
+
+
+def require_partner_signature(db, user_id: int) -> None:
+    if get_setting(db, "contracts")["require_partner_agreement"] and not partner_signed(db, user_id):
+        raise HTTPException(409, tr("Avval hamkorlik shartnomasini qabul qiling"))
+
+
+def booking_location(db, b: dict, exact_allowed: bool) -> dict:
+    """Buyurtma joyi: mijoz xaritada belgilagan nuqta, bo'lmasa (yoki ko'rsatish mumkin bo'lmasa) tuman markazi."""
+    if exact_allowed and b["addr_lat"] is not None:
+        return {"lat": b["addr_lat"], "lng": b["addr_lng"], "exact": True}
+    area = db.execute("SELECT slug, lat, lng FROM areas WHERE id = ?", (b["area_id"],)).fetchone()
+    lat, lng = geo.area_center(area["slug"], area["lat"], area["lng"]) if area else geo.CITY_CENTER
+    return {"lat": lat, "lng": lng, "exact": False}
+
+
+def forget_location(db, booking_id: int) -> None:
+    """Ish tugagach, bekor bo'lgach yoki tozalovchi almashgach joylashuv saqlab qolinmaydi."""
+    db.execute("DELETE FROM booking_locations WHERE booking_id = ?", (booking_id,))
+
+
 def booking_view(db, b: dict, viewer: dict) -> dict:
     """Kim nimani ko'rishi shu yerda hal qilinadi: manzil va aloqa ma'lumotlari faqat mijoz, biriktirilgan tozalovchi va adminga."""
     b = _loads(dict(b))
@@ -44,13 +82,16 @@ def booking_view(db, b: dict, viewer: dict) -> dict:
                              "rooms", "bathrooms", "extras", "scheduled_at", "ends_at", "duration_min", "payment_method", "payment_status",
                              "created_at", "confirmed_at", "cancel_reason", "cancelled_by", "is_demo")}
     out["role"] = role
+    closed = b["status"] == "cancelled" and role != "admin"      # bekor bo'lgach aloqa ma'lumoti endi kerak emas
+    # Aniq nuqta manzil bilan bir xil huquqda ko'rinadi: taklif va bekor qilingan ishda tozalovchiga faqat tuman markazi
+    out["location"] = booking_location(db, b, exact_allowed=role != "offer" and not (closed and role == "cleaner"))
     if role == "offer":
         out["price"] = b["cleaner_payout"]          # tozalovchiga o'z ulushi ko'rsatiladi
         return out
     out["price_total"] = b["price_total"]
     out["price_breakdown"] = b["price_breakdown"]
-    closed = b["status"] == "cancelled" and role != "admin"      # bekor bo'lgach aloqa ma'lumoti endi kerak emas
     out["note"] = b["note"]
+    out["terms"] = terms_of(db, b)
     out["completion_report"] = b["completion_report"]
     if not (closed and role == "cleaner"):
         out["address"] = {"street": b["addr_street"], "apartment": b["addr_apartment"], "notes": b["addr_notes"]}
@@ -156,12 +197,13 @@ async def create_booking(request: Request):
             cur = db.execute(
                 """INSERT INTO bookings (customer_id, service_id, area_id, service_name_uz, service_name_ru, service_name_en, area_name_uz, area_name_ru, area_name_en,
                    addr_street, addr_apartment, addr_notes, rooms, bathrooms, extras, scheduled_at, ends_at, duration_min, price_total,
-                   price_breakdown, commission_bps, commission, cleaner_payout, payment_method, payment_status, note, idempotency_key, is_demo)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   price_breakdown, commission_bps, commission, cleaner_payout, payment_method, payment_status, note, idempotency_key, is_demo, addr_lat, addr_lng, terms)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (user["id"], service["id"], area["id"], service["name_uz"], service["name_ru"], service["name_en"], area["name_uz"], area["name_ru"], area["name_en"],
                  addr["street"], addr["apartment"], addr["notes"], data.rooms, data.bathrooms, json.dumps(extras_snapshot, ensure_ascii=False),
                  scheduled, ends, quote["duration_min"], quote["total"], json.dumps(quote["lines"]), bps, commission, payout,
-                 data.payment_method, "paid" if data.payment_method == "test_card" else "unpaid", data.note, data.idempotency_key, user["is_demo"]))
+                 data.payment_method, "paid" if data.payment_method == "test_card" else "unpaid", data.note, data.idempotency_key, user["is_demo"], addr["lat"], addr["lng"],
+                 json.dumps({**current_terms(db), "offer_version": get_setting(db, "contracts")["offer_version"]})))
         except sqlite3.IntegrityError:
             raise HTTPException(409, tr("Bu buyurtma allaqachon yuborilgan"))
         bid = cur.lastrowid
@@ -232,13 +274,15 @@ async def cancel_booking(request: Request):
         percent = 100
         if user["role"] == "customer" and b["status"] == "accepted":
             hours = (parse_dt(b["scheduled_at"]) - now_local()).total_seconds() / 3600
-            if hours < get_setting(db, "booking")["free_cancel_hours"]:
-                late, percent = True, get_setting(db, "booking")["late_refund_percent"]
+            terms = terms_of(db, b)                 # mijoz rozi bo'lgan shartlar, keyin o'zgartirilgan sozlama emas
+            if hours < terms["free_cancel_hours"]:
+                late, percent = True, terms["late_refund_percent"]
         cur = db.execute("UPDATE bookings SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, updated_at = datetime('now') "
                          "WHERE id = ? AND status = ?", (data.reason, user["role"], b["id"], b["status"]))
         if cur.rowcount != 1:
             raise HTTPException(409, tr("Buyurtma holati o'zgargan. Sahifani yangilang"))
         refunded = _refund(db, b, percent)
+        forget_location(db, b["id"])
         add_event(db, b["id"], "cancelled_late" if late else "cancelled", user["id"], data.reason)
         if b["cleaner_id"]:
             notify(db, b["cleaner_id"], "booking_cancelled", "/#/cleaner/jobs", number=b["id"])
@@ -336,6 +380,7 @@ async def accept(request: Request):
         b = get_visible(db, path_int(request), user)
         if not next_status("accept", b["status"], "cleaner"):
             raise HTTPException(409, tr("Bu buyurtmani allaqachon boshqa tozalovchi qabul qilgan"))
+        require_partner_signature(db, user["id"])
         if _conflict(db, user["id"], b):
             raise HTTPException(409, tr("Bu vaqtda sizda boshqa ish bor"))
         # Shartli UPDATE: ikki tozalovchi bir vaqtda bossa, faqat bittasi yutadi
@@ -359,6 +404,7 @@ async def release(request: Request):
         if hours < get_setting(db, "booking")["free_cancel_hours"]:
             raise HTTPException(409, tr("Ishga {n} soatdan kam qolgan. Administrator bilan bog'laning", n=get_setting(db, "booking")["free_cancel_hours"]))
         db.execute("UPDATE bookings SET cleaner_id = NULL, status = 'pending', updated_at = datetime('now') WHERE id = ?", (b["id"],))
+        forget_location(db, b["id"])
         add_event(db, b["id"], "released", user["id"])
         notify(db, b["customer_id"], "booking_released", f"/#/customer/bookings/{b['id']}", number=b["id"])
         return ok({"booking": booking_view(db, one(db.execute("SELECT * FROM bookings WHERE id = ?", (b["id"],))), user)})
@@ -390,6 +436,7 @@ async def complete(request: Request):
         paid = "paid" if b["payment_status"] == "unpaid" else b["payment_status"]   # naqd pul ish tugaganda olinadi
         db.execute("UPDATE bookings SET status = 'completed', completion_report = ?, payment_status = ?, updated_at = datetime('now') WHERE id = ?",
                    (data.report, paid, b["id"]))
+        forget_location(db, b["id"])
         if b["payment_status"] == "unpaid":
             db.execute("INSERT INTO payments (booking_id, provider, amount, status) VALUES (?, 'cash', ?, 'paid')", (b["id"], b["price_total"]))
         add_event(db, b["id"], "completed", user["id"], data.report)
@@ -412,16 +459,20 @@ async def assign(request: Request):
             if b["status"] == "in_progress":
                 raise HTTPException(409, tr("Jarayondagi ishdan tozalovchini olib bo'lmaydi"))
             db.execute("UPDATE bookings SET cleaner_id = NULL, status = 'pending', updated_at = datetime('now') WHERE id = ?", (b["id"],))
+            forget_location(db, b["id"])
             add_event(db, b["id"], "unassigned", user["id"])
         else:
             cl = one(db.execute("SELECT u.id, u.full_name FROM users u JOIN cleaner_profiles cp ON cp.user_id = u.id "
                                 "WHERE u.id = ? AND u.role = 'cleaner' AND u.is_active = 1 AND cp.status = 'approved'", (data.cleaner_id,)))
             if not cl:
                 raise HTTPException(422, tr("Tozalovchi topilmadi yoki tasdiqlanmagan"))
+            require_partner_signature(db, cl["id"])
             if _conflict(db, cl["id"], b):
                 raise HTTPException(409, tr("Bu vaqtda tozalovchida boshqa ish bor"))
             status = "accepted" if b["status"] == "pending" else b["status"]
             db.execute("UPDATE bookings SET cleaner_id = ?, status = ?, updated_at = datetime('now') WHERE id = ?", (cl["id"], status, b["id"]))
+            if b["cleaner_id"] != cl["id"]:
+                forget_location(db, b["id"])
             add_event(db, b["id"], "assigned", user["id"], cl["full_name"])
             notify(db, cl["id"], "job_assigned", "/#/cleaner/jobs", number=b["id"])
             notify(db, b["customer_id"], "booking_accepted", f"/#/customer/bookings/{b['id']}", number=b["id"], cleaner=cl["full_name"])
