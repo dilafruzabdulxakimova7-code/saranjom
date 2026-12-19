@@ -3,6 +3,7 @@ import base64
 import functools
 import hashlib
 import hmac
+import ipaddress
 import re
 import secrets
 import time
@@ -191,8 +192,21 @@ def require(*roles: str):
 
 
 def client_ip(request: Request | None) -> str:
-    """X-Forwarded-For'ga ko'r-ko'rona ishonilmaydi; proksi ortida uvicorn --proxy-headers haqiqiy IP'ni o'zi qo'yadi."""
-    return request.client.host if request and request.client else "?"
+    """Mijoz IP'si (chegaralar shunga bog'lanadi). X-Forwarded-For'ga ko'r-ko'rona ishonilmaydi: mijoz uni o'zi yozib,
+    har so'rovda "yangi IP" bo'la olardi. Proksi ortida TRUSTED_PROXY_HOPS=N bersangiz, sarlavhaning o'ngdan N-yozuvi olinadi
+    (uni faqat bizning proksimiz qo'shadi). Sarlavha kutilgandan qisqa yoki noto'g'ri bo'lsa — to'g'ridan-to'g'ri ulanish manzili."""
+    if not request:
+        return "?"
+    peer = request.client.host if request.client else "?"
+    hops = settings.TRUSTED_PROXY_HOPS
+    if hops > 0:
+        parts = [x.strip() for x in (request.headers.get("x-forwarded-for") or "").split(",") if x.strip()]
+        if len(parts) >= hops:
+            try:
+                return str(ipaddress.ip_address(parts[-hops]))
+            except ValueError:
+                pass
+    return peer
 
 
 class RateLimiter:
@@ -212,6 +226,17 @@ class RateLimiter:
             q.append(now)
             return True
 
+    def blocked(self, key: str) -> bool:
+        """Chegaraga yetganmi? Urinishni hisoblamaydi (faqat muvaffaqiyatsizlarni `hit` bilan yozish uchun)."""
+        now = time.monotonic()
+        with self._lock:
+            q = self._hits.get(key)
+            if not q:
+                return False
+            while q and now - q[0] > self.window:
+                q.popleft()
+            return len(q) >= self.limit
+
     def reset(self, key: str) -> None:
         with self._lock:
             self._hits.pop(key, None)
@@ -229,6 +254,7 @@ register_limiter = RateLimiter(settings.REGISTER_PER_HOUR, 3600)
 message_limiter = RateLimiter(30, 60)
 booking_limiter = RateLimiter(20, 3600)
 contact_limiter = RateLimiter(5, 3600)
+test_email_limiter = RateLimiter(5, 3600)
 
 
 async def check_password(user_id: int, password: str) -> None:

@@ -5,16 +5,19 @@ import json
 import sqlite3
 from datetime import datetime, timedelta
 
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from .. import analytics
+from .. import analytics, channels, persist, site_settings
+from ..levels import progress
+from ..config import settings
 from ..db import get_db, get_setting, one, rows
 from ..i18n import tr
 from ..schemas import (AreaIn, BlockIn, ComplaintResolveIn, ExtraIn, HideIn, RejectIn, RoleIn, ServiceIn, SettingsIn)
-from ..security import require, revoke_user_sessions
+from ..security import require, revoke_user_sessions, test_email_limiter
 from ..utils import audit, fmt_dt, now_local, notify, ok, parse_body, path_int, q_int, q_str
 
 admin_only = require("admin")
@@ -71,6 +74,18 @@ async def analytics_view(request: Request):
 
 
 @admin_only
+async def analytics_jobs(request: Request):
+    q = request.query_params
+    try:
+        with get_db() as db:
+            items = analytics.jobs(db, int(q.get("days", "30")), now_local().date(), q.get("kind", "jobs"),
+                                   int(q["weekday"]) if q.get("weekday") else None, int(q["hour"]) if q.get("hour") else None, q.get("date"))
+    except ValueError:
+        raise HTTPException(422, tr("Qiymat noto'g'ri"))
+    return ok({"items": items})
+
+
+@admin_only
 async def users(request: Request):
     role, q = q_str(request, "role", 20), q_str(request, "q", 60)
     where, params = ["deleted_at IS NULL"], []
@@ -99,6 +114,16 @@ async def user_detail(request: Request):
         if u["role"] == "cleaner":
             u["cleaner"] = one(db.execute("SELECT status, experience_years, bio, is_available, show_publicly, reject_reason FROM cleaner_profiles WHERE user_id = ?", (u["id"],)))
             u["rating"] = one(db.execute("SELECT ROUND(AVG(rating), 1) AS avg, COUNT(*) AS n FROM reviews WHERE cleaner_id = ? AND is_hidden = 0", (u["id"],)))
+            st = one(db.execute("SELECT COUNT(*) AS bookings, COALESCE(SUM(status = 'completed'), 0) AS completed, COALESCE(SUM(CASE WHEN status = 'completed' THEN cleaner_payout END), 0) AS earned "
+                                "FROM bookings WHERE cleaner_id = ?", (u["id"],)))
+            u["stats"] = st
+            u["level"] = progress(st["completed"], u["rating"]["avg"], u["rating"]["n"])
+            u["areas"] = [r["area_id"] for r in db.execute("SELECT area_id FROM cleaner_areas WHERE user_id = ?", (u["id"],)).fetchall()]
+            u["documents"] = rows(db.execute("SELECT id, kind FROM cleaner_documents WHERE user_id = ? ORDER BY id", (u["id"],)))
+        else:
+            u["stats"] = one(db.execute("SELECT COUNT(*) AS bookings, COALESCE(SUM(status = 'completed'), 0) AS completed, COALESCE(SUM(CASE WHEN status = 'completed' THEN price_total END), 0) AS spent "
+                                        "FROM bookings WHERE customer_id = ?", (u["id"],)))
+        u["last_seen"] = db.execute("SELECT MAX(last_seen) FROM sessions WHERE user_id = ?", (u["id"],)).fetchone()[0]
     return ok({"user": u})
 
 
@@ -174,6 +199,10 @@ async def cleaners(request: Request):
 async def approve_cleaner(request: Request):
     uid = path_int(request)
     with get_db(immediate=True) as db:
+        if site_settings.raw(db, "cleaners")["require_documents"]:
+            have = {r["kind"] for r in db.execute("SELECT kind FROM cleaner_documents WHERE user_id = ?", (uid,)).fetchall()}
+            if not {"id_card", "photo"} <= have:
+                raise HTTPException(409, tr("Tasdiqlashdan oldin shaxsni tasdiqlovchi hujjat va fotosurat yuklanishi kerak"))
         if db.execute("UPDATE cleaner_profiles SET status = 'approved', reject_reason = NULL WHERE user_id = ?", (uid,)).rowcount != 1:
             raise HTTPException(404, tr("Ariza topilmadi"))
         notify(db, uid, "application_approved", "/#/cleaner")
@@ -241,7 +270,8 @@ area_list, area_create, area_update = _crud("areas", AreaIn, ("slug", "name_uz",
 async def get_settings(request: Request):
     with get_db() as db:
         b, c, com = get_setting(db, "booking"), get_setting(db, "contact"), get_setting(db, "commission")
-    return ok({"commission_percent": com["bps"] / 100, **b, **c})
+    legacy = ("min_lead_hours", "max_days_ahead", "work_start", "work_end", "free_cancel_hours")      # eski forma faqat shu maydonlarni biladi
+    return ok({"commission_percent": com["bps"] / 100, **{k: b[k] for k in legacy}, **{k: c[k] for k in ("phone", "email", "telegram")}})
 
 
 @admin_only
@@ -251,12 +281,68 @@ async def put_settings(request: Request):
         raise HTTPException(422, tr("Ish vaqti tugashi boshlanishidan keyin bo'lishi kerak"))
     with get_db(immediate=True) as db:
         put = lambda k, v: db.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (k, json.dumps(v)))
-        put("booking", {"min_lead_hours": data.min_lead_hours, "max_days_ahead": data.max_days_ahead, "work_start": data.work_start,
+        put("booking", {**get_setting(db, "booking"), "min_lead_hours": data.min_lead_hours, "max_days_ahead": data.max_days_ahead, "work_start": data.work_start,
                         "work_end": data.work_end, "free_cancel_hours": data.free_cancel_hours})
-        put("contact", {"phone": data.phone, "email": data.email, "telegram": data.telegram})
+        put("contact", {**get_setting(db, "contact"), "phone": data.phone, "email": data.email, "telegram": data.telegram})
         put("commission", {"bps": round(data.commission_percent * 100)})   # eski buyurtmalar o'zgarmaydi: ularda komissiya nusxalangan
         audit(db, request, "settings_updated", "settings", None)
     return ok()
+
+
+# ---------------- Sozlamalar guruhlari va tizim holati ----------------
+@admin_only
+async def settings_all(request: Request):
+    with get_db() as db:
+        return ok({"groups": site_settings.load_all(db)})
+
+
+@admin_only
+async def settings_put(request: Request):
+    group = request.path_params["group"]
+    if group not in site_settings.GROUPS:
+        raise HTTPException(404, tr("Sozlamalar guruhi topilmadi"))
+    values = (await parse_body(request, site_settings.GROUPS[group])).model_dump()
+    if group == "booking" and values["work_end"] <= values["work_start"]:
+        raise HTTPException(422, tr("Ish vaqti tugashi boshlanishidan keyin bo'lishi kerak"))
+    with get_db(immediate=True) as db:
+        changed = site_settings.save(db, group, values)
+        audit(db, request, "settings_updated", "settings", None, group=group, keys=changed)     # qiymat emas, faqat nomlar
+        return ok({"group": site_settings.view(db, group)})
+
+
+@admin_only
+async def settings_reset(request: Request):
+    group = request.path_params["group"]
+    if group not in site_settings.GROUPS:
+        raise HTTPException(404, tr("Sozlamalar guruhi topilmadi"))
+    with get_db(immediate=True) as db:
+        site_settings.reset(db, group)
+        audit(db, request, "settings_reset", "settings", None, group=group)
+        return ok({"group": site_settings.view(db, group)})
+
+
+@admin_only
+async def system_view(request: Request):
+    with get_db() as db:
+        return ok(site_settings.system_status(db))
+
+
+@admin_only
+async def system_test_email(request: Request):
+    user = request.state.user
+    if not settings.email_enabled:
+        return ok({"sent": False, "configured": False})
+    if not test_email_limiter.hit(f"u{user['id']}"):
+        raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
+    sent = await run_in_threadpool(channels.send_email, user["email"], "SARANJOM: test", "Bu SARANJOM'dan sinov xati. Agar o'qiyotgan bo'lsangiz, email yuborish ishlayapti.")
+    return ok({"sent": bool(sent), "configured": True})
+
+
+@admin_only
+async def system_backup(request: Request):
+    if not persist.enabled():
+        return ok({"enabled": False, "ok": False})
+    return ok({"enabled": True, "ok": bool(await run_in_threadpool(persist.backup_now, True))})
 
 
 # ---------------- Sharhlar, shikoyatlar, to'lovlar, audit, xabarlar ----------------
@@ -385,6 +471,7 @@ routes = [
     Route("/api/admin/reports/bookings.csv", bookings_report, methods=["GET"]),
     Route("/api/admin/dashboard", dashboard, methods=["GET"]),
     Route("/api/admin/analytics", analytics_view, methods=["GET"]),
+    Route("/api/admin/analytics/jobs", analytics_jobs, methods=["GET"]),
     Route("/api/admin/users", users, methods=["GET"]),
     Route("/api/admin/users/{id}", user_detail, methods=["GET"]),
     Route("/api/admin/users/{id}/block", block_user, methods=["POST"]),
@@ -401,6 +488,12 @@ routes = [
     Route("/api/admin/areas", area_list, methods=["GET"]),
     Route("/api/admin/areas", area_create, methods=["POST"]),
     Route("/api/admin/areas/{id}", area_update, methods=["PUT"]),
+    Route("/api/admin/settings/all", settings_all, methods=["GET"]),
+    Route("/api/admin/settings/{group}/reset", settings_reset, methods=["POST"]),
+    Route("/api/admin/settings/{group}", settings_put, methods=["PUT"]),
+    Route("/api/admin/system", system_view, methods=["GET"]),
+    Route("/api/admin/system/test-email", system_test_email, methods=["POST"]),
+    Route("/api/admin/system/backup", system_backup, methods=["POST"]),
     Route("/api/admin/settings", get_settings, methods=["GET"]),
     Route("/api/admin/settings", put_settings, methods=["PUT"]),
     Route("/api/admin/reviews", reviews, methods=["GET"]),

@@ -135,13 +135,18 @@ async def create_booking(request: Request):
         except ValueError:
             raise HTTPException(422, tr("Sana yoki vaqt noto'g'ri"))
         rules = get_setting(db, "booking")
+        general = get_setting(db, "general")
+        if general["maintenance"]:
+            raise HTTPException(503, tr("Texnik ishlar olib borilmoqda. Buyurtma berish vaqtincha yopiq"))
+        if quote["total"] < rules["min_order_total"]:
+            raise HTTPException(422, tr("Eng kam buyurtma summasi: {n} so'm", n=f"{rules['min_order_total']:,}".replace(",", " ")))
         problem = check_schedule(start, rules)
         if problem:
             raise HTTPException(422, tr(SCHEDULE_ERRORS[problem], n=rules["min_lead_hours"] if problem == "too_soon" else rules["max_days_ahead"],
                                         a=rules["work_start"], b=rules["work_end"], c=rules["work_end"] - 1))
         open_count = db.execute("SELECT COUNT(*) FROM bookings WHERE customer_id = ? AND status IN ('pending', 'accepted', 'in_progress')", (user["id"],)).fetchone()[0]
-        if open_count >= 10:
-            raise HTTPException(409, tr("Faol buyurtmalar soni chegaraga yetdi (10 ta)"))
+        if open_count >= rules["max_active_bookings"]:
+            raise HTTPException(409, tr("Faol buyurtmalar soni chegaraga yetdi ({n} ta)", n=rules["max_active_bookings"]))
         bps = get_setting(db, "commission")["bps"]
         commission, payout = bps_split(quote["total"], bps)
         scheduled = fmt_dt(start)
@@ -228,7 +233,7 @@ async def cancel_booking(request: Request):
         if user["role"] == "customer" and b["status"] == "accepted":
             hours = (parse_dt(b["scheduled_at"]) - now_local()).total_seconds() / 3600
             if hours < get_setting(db, "booking")["free_cancel_hours"]:
-                late, percent = True, 50
+                late, percent = True, get_setting(db, "booking")["late_refund_percent"]
         cur = db.execute("UPDATE bookings SET status = 'cancelled', cancel_reason = ?, cancelled_by = ?, updated_at = datetime('now') "
                          "WHERE id = ? AND status = ?", (data.reason, user["role"], b["id"], b["status"]))
         if cur.rowcount != 1:

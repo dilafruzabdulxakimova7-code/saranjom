@@ -8,14 +8,14 @@ const compact = (n) => (n >= 1e6 ? t('{n} mln', { n: (n / 1e6).toFixed(1).replac
 const shortDay = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
 
 /** 31 kundan uzun davrda diagramma o'qilishi uchun haftalar bo'yicha jamlanadi. */
-const bucket = (trend) => {
+export const bucket = (trend) => {
   if (trend.length <= 31) return trend;
   const out = [];
   for (let i = 0; i < trend.length; i += 7) { const part = trend.slice(i, i + 7); out.push({ day: part[0].day, jobs: part.reduce((s, d) => s + d.jobs, 0), revenue: part.reduce((s, d) => s + d.revenue, 0) }); }
   return out;
 };
 
-const kpi = (icName, label, value, d, extra = '') => html`<div class="kpi2" data-reveal><div class="kpi2-top"><span class="ic-bub sm">${icon(icName, 18)}</span>${d}</div><b>${value}</b><span>${label}</span>${extra}</div>`;
+const kpi = (icName, label, value, d, arg) => html`<button type="button" class="kpi2 drill" data-reveal data-drawer="akpi" data-arg="${arg}"><div class="kpi2-top"><span class="ic-bub sm">${icon(icName, 18)}</span>${d}</div><b>${value}</b><span>${label}</span></button>`;
 
 // ---------- SVG diagrammalar ----------
 const W = 600, H = 170, PAD = { l: 38, r: 8, t: 10, b: 22 };
@@ -28,9 +28,10 @@ function frame(max, n, label, body, fmt) {
 const xAt = (i, n) => PAD.l + ((W - PAD.l - PAD.r) * (i + 0.5)) / n;
 const xLabels = (days) => { const step = Math.ceil(days.length / 7); return days.map((d, i) => (i % step === 0 || i === days.length - 1) && html`<text x="${xAt(i, days.length)}" y="${H - 6}" text-anchor="middle">${shortDay(d.day)}</text>`); };
 
-function revenueChart(trend) {
+export function revenueChart(trend) {
+  const isDaily = trend.length <= 31;
   const max = niceMax(Math.max(...trend.map((d) => d.revenue))), n = trend.length, bw = Math.max(2, ((W - PAD.l - PAD.r) / n) * 0.62);
-  const bars = trend.map((d, i) => { const h = (d.revenue / max) * (H - PAD.t - PAD.b); return html`<rect class="bar" x="${xAt(i, n) - bw / 2}" y="${H - PAD.b - h}" width="${bw}" height="${h}" rx="2"><title>${shortDay(d.day)}: ${money(d.revenue)}</title></rect>`; });
+  const bars = trend.map((d, i) => { const h = (d.revenue / max) * (H - PAD.t - PAD.b); return html`<rect class="bar ${isDaily ? 'drill-svg' : ''}" ${isDaily ? raw(`data-drawer="day" data-arg="${d.day}" role="button" tabindex="0"`) : ''} x="${xAt(i, n) - bw / 2}" y="${H - PAD.b - h}" width="${bw}" height="${h}" rx="2"><title>${shortDay(d.day)}: ${money(d.revenue)}</title></rect>`; });
   return frame(max, n, t('Kunlik daromad'), html`${bars}${xLabels(trend)}`, compact);
 }
 function jobsChart(trend) {
@@ -45,11 +46,11 @@ const dataTable = (trend, caption) => html`<table class="sr-only"><caption>${cap
 const heat = (v, max) => (!v ? 0 : Math.min(4, Math.max(1, Math.ceil((v / max) * 4))));
 const heatmap = (h) => html`<div class="heat-wrap"><table class="heat"><caption class="sr-only">${t('Talab xaritasi: hafta kuni va soat bo\'yicha buyurtmalar')}</caption>
   <thead><tr><td></td>${h.hours.map((x) => html`<th scope="col">${x}</th>`)}</tr></thead>
-  <tbody>${h.cells.map((row, d) => html`<tr><th scope="row">${DAYS[lang][d]}</th>${row.map((v, i) => html`<td class="h${heat(v, h.max)}" title="${DAYS[lang][d]} ${h.hours[i]}:00 — ${v}">${v || ''}</td>`)}</tr>`)}</tbody></table></div>
+  <tbody>${h.cells.map((row, d) => html`<tr><th scope="row">${DAYS[lang][d]}</th>${row.map((v, i) => html`<td class="h${heat(v, h.max)}" title="${DAYS[lang][d]} ${h.hours[i]}:00 — ${v}" ${v ? raw(`data-drawer="slot" data-arg="${d}:${h.hours[i]}" role="button" tabindex="0"`) : ''}>${v || ''}</td>`)}</tr>`)}</tbody></table></div>
   <div class="heat-legend"><span>${t('Kam')}</span>${[0, 1, 2, 3, 4].map((k) => html`<i class="h${k}"></i>`)}<span>${t("Ko'p")}</span></div>`;
 
-const funnel = (f) => { const rows = [[t('Rejalashtirilgan ishlar'), f.jobs], [t('Tozalovchi topildi'), f.staffed], [t('Bajarildi'), f.completed], [t('Baholandi'), f.reviewed]];
-  return html`<ul class="funnel">${rows.map(([label, n], i) => html`<li><div class="row between"><span>${label}</span><b>${fmtNum(n)}${f.jobs && i ? html` <small class="inl">${Math.round((n / f.jobs) * 100)}%</small>` : ''}</b></div><span class="fbar"><i style="width:${f.jobs ? Math.round((n / f.jobs) * 100) : 0}%"></i></span></li>`)}</ul>`; };
+const funnel = (f) => { const rows = [[t('Rejalashtirilgan ishlar'), f.jobs, 'jobs'], [t('Tozalovchi topildi'), f.staffed, 'staffed'], [t('Bajarildi'), f.completed, 'completed'], [t('Baholandi'), f.reviewed, 'reviewed']];
+  return html`<ul class="funnel">${rows.map(([label, n, kind], i) => html`<li data-drawer="funnel" data-arg="${kind}" role="button" tabindex="0"><div class="row between"><span>${label}</span><b>${fmtNum(n)}${f.jobs && i ? html` <small class="inl">${Math.round((n / f.jobs) * 100)}%</small>` : ''}</b></div><span class="fbar"><i style="width:${f.jobs ? Math.round((n / f.jobs) * 100) : 0}%"></i></span></li>`)}</ul>`; };
 
 const bars = (items) => { const max = Math.max(1, ...items.map((x) => x.count)); return items.length ? html`<ul class="funnel">${items.map((x) => html`<li><div class="row between"><span>${loc(x)}</span><b>${x.count}</b></div><span class="fbar"><i style="width:${Math.round((x.count / max) * 100)}%"></i></span></li>`)}</ul>` : html`<p class="muted">${t('Ma\'lumot yo\'q')}</p>`; };
 
@@ -63,12 +64,12 @@ async function analytics({ query }) {
     <div class="tabs">${[7, 30, 90].map((d) => html`<a href="#/admin/analytics?d=${d}" class="${d === days ? 'on' : ''}">${t('{n} kun', { n: d })}</a>`)}</div>
     <p class="muted">${t('Oldingi {n} kunga nisbatan. Davr ishning rejalashtirilgan sanasi bo\'yicha olinadi.', { n: days })}</p>
     <div class="grid kpis2">
-      ${kpi('cash', t('Daromad (aylanma)'), money(k.revenue.value), delta(k.revenue.value, k.revenue.prev))}
-      ${kpi('check', t('Bajarilgan buyurtmalar'), fmtNum(k.completed.value), delta(k.completed.value, k.completed.prev))}
-      ${kpi('list', t('Rejalashtirilgan ishlar'), fmtNum(k.jobs.value), delta(k.jobs.value, k.jobs.prev))}
-      ${kpi('tag', t("O'rtacha buyurtma"), money(k.avg_order.value), delta(k.avg_order.value, k.avg_order.prev))}
-      ${kpi('flag', t('Bekor qilinganlar'), `${k.cancel_rate.value}%`, delta(k.cancel_rate.value, k.cancel_rate.prev, false))}
-      ${kpi('star', t("O'rtacha baho"), k.rating.value ? `${k.rating.value} ★` : '—', k.rating.value && k.rating.prev ? delta(k.rating.value, k.rating.prev) : '')}
+      ${kpi('cash', t('Daromad (aylanma)'), money(k.revenue.value), delta(k.revenue.value, k.revenue.prev), 'revenue')}
+      ${kpi('check', t('Bajarilgan buyurtmalar'), fmtNum(k.completed.value), delta(k.completed.value, k.completed.prev), 'completed')}
+      ${kpi('list', t('Rejalashtirilgan ishlar'), fmtNum(k.jobs.value), delta(k.jobs.value, k.jobs.prev), 'jobs')}
+      ${kpi('tag', t("O'rtacha buyurtma"), money(k.avg_order.value), delta(k.avg_order.value, k.avg_order.prev), 'avg_order')}
+      ${kpi('flag', t('Bekor qilinganlar'), `${k.cancel_rate.value}%`, delta(k.cancel_rate.value, k.cancel_rate.prev, false), 'cancel_rate')}
+      ${kpi('star', t("O'rtacha baho"), k.rating.value ? `${k.rating.value} ★` : '—', k.rating.value && k.rating.prev ? delta(k.rating.value, k.rating.prev) : '', 'rating')}
     </div>
     <div class="grid two-col">
       <div class="card" data-reveal><h3>${days > 31 ? t('Haftalik daromad') : t('Kunlik daromad')}</h3>${revenueChart(bucket(r.trend))}${dataTable(r.trend, t('Kunlik ko\'rsatkichlar'))}</div>
@@ -80,7 +81,7 @@ async function analytics({ query }) {
         <div class="insights"><div><b>${r.avg_accept_minutes == null ? '—' : r.avg_accept_minutes < 1 ? t('1 daqiqadan kam') : `${r.avg_accept_minutes} ${t('daq')}`}</b><span>${t("Tozalovchi topilguncha o'rtacha vaqt")}</span></div>
           <div><b>${r.repeat_rate != null ? `${r.repeat_rate}%` : '—'}</b><span>${t('Qayta buyurtma beruvchi mijozlar')}</span></div></div></div>
       <div class="card" data-reveal><h3>${t('Eng yaxshi tozalovchilar')}</h3>
-        ${r.top_cleaners.length ? html`<ol class="leaders">${r.top_cleaners.map((c, i) => html`<li><span class="rank">${i + 1}</span><div class="avatar">${c.name[0]}</div><div class="grow"><b>${c.name}</b> ${levelBadge(c.level)}
+        ${r.top_cleaners.length ? html`<ol class="leaders">${r.top_cleaners.map((c, i) => html`<li data-drawer="user" data-arg="${c.id}" role="button" tabindex="0"><span class="rank">${i + 1}</span><div class="avatar">${c.name[0]}</div><div class="grow"><b>${c.name}</b> ${levelBadge(c.level)}
           <small>${c.completed} ${t('ish')} · ${money(c.earned)}${c.rating ? html` · <span class="stars">${stars(c.rating)}</span> ${c.rating}` : ''}</small></div></li>`)}</ol>` : html`<p class="muted">${t("Ma'lumot yo'q")}</p>`}</div>
     </div>
     <div class="grid two-col"><div class="card" data-reveal><h3>${t('Xizmatlar bo\'yicha')}</h3>${bars(r.by_service)}</div><div class="card" data-reveal><h3>${t('Tumanlar bo\'yicha')}</h3>${bars(r.by_area)}</div></div>`,

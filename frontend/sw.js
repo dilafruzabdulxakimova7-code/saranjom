@@ -1,5 +1,5 @@
 // Xizmat ishchisi: dastur qobig'i oldindan keshlanadi (offlayn ham ochiladi), rasmlar kesh-birinchi, shaxsiy ma'lumot (API) HECH QACHON keshlanmaydi.
-const VERSION = 'v6';
+const VERSION = 'v8';
 const SHELL_CACHE = `saranjom-shell-${VERSION}`;
 const IMAGE_CACHE = `saranjom-img-${VERSION}`;
 const MAX_IMAGES = 80;
@@ -8,13 +8,16 @@ const SHELL = [
   '/index.html',
   '/offline.html',
   '/manifest.webmanifest',
+  '/css/glass.css',
   '/css/pages.css',
   '/css/styles.css',
   '/js/app.js',
   '/js/bus.js',
   '/js/core.js',
+  '/js/drawer.js',
   '/js/i18n-en.js',
   '/js/i18n-ru.js',
+  '/js/logo.js',
   '/js/palette.js',
   '/js/passkey.js',
   '/js/pwa.js',
@@ -22,13 +25,18 @@ const SHELL = [
   '/js/ui.js',
   '/js/views-admin.js',
   '/js/views-analytics.js',
+  '/js/views-app.js',
   '/js/views-cleaner.js',
   '/js/views-customer.js',
+  '/js/views-drawers.js',
   '/js/views-home.js',
+  '/js/views-legal.js',
   '/js/views-progress.js',
   '/js/views-public.js',
   '/js/views-schedule.js',
+  '/js/views-settings.js',
   '/js/views-shared.js',
+  '/icons/logo.svg',
   '/icons/icon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png'

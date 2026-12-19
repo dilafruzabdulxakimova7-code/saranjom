@@ -32,7 +32,7 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
   await page.waitForFunction(() => location.hash.startsWith('#/customer'));
   await page.goto(`${BASE}/#/customer/bookings`);
   await page.waitForSelector('.card.row-card');
-  await page.goto(`${BASE}/#/account`);
+  await page.goto(`${BASE}/#/account?s=app`);
   await page.waitForSelector('.pwa-card');
   check('account page offers the install card', true);
   const all = await page.evaluate(async () => { const urls = []; for (const k of await caches.keys()) urls.push(...(await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)); return urls; });

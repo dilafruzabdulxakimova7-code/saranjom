@@ -13,7 +13,7 @@ from starlette.routing import Route
 from .. import channels
 from .. import documents
 from ..config import settings
-from ..db import get_db, one, rows
+from ..db import get_db, one, rows, get_setting
 from ..i18n import tr
 from ..schemas import (DeleteAccountIn, ForgotIn, LoginIn, PasswordIn, ProfileIn, RegisterIn, ResetIn)
 from ..security import (account_limiter, burn_time, check_password, clear_auth_cookie, client_ip, code_limiter, create_session, current_user_or_none,
@@ -98,6 +98,10 @@ async def register(request: Request):
     problem = password_problem(data.password, data.email)
     if problem:
         raise HTTPException(422, problem)
+    with get_db() as db:
+        general = get_setting(db, "general")
+    if not general["allow_cleaner_signup" if data.role == "cleaner" else "allow_customer_signup"]:
+        raise HTTPException(403, tr("Hozircha ro'yxatdan o'tish vaqtincha yopilgan"))
     phone_norm = normalize_phone(data.phone) if data.phone else None
     if data.phone and not phone_norm:
         raise HTTPException(422, tr("Telefon raqami noto'g'ri. Namuna: +998 90 123 45 67"))
@@ -126,7 +130,9 @@ async def register(request: Request):
 
 async def login(request: Request):
     ip = client_ip(request)
-    if not login_limiter.hit(ip):
+    # IP bo'yicha faqat MUVAFFAQIYATSIZ urinishlar sanaladi va muvaffaqiyatli kirish hisobni tiklamaydi:
+    # aks holda o'z akkaunti bilan kirib turgan hujumchi boshqa akkauntlarni cheksiz "sepib" ko'rishi mumkin edi.
+    if login_limiter.blocked(ip):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     data = await parse_body(request, LoginIn)
     ident = data.login.strip().lower()
@@ -142,12 +148,13 @@ async def login(request: Request):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     if not row:
         await run_in_threadpool(burn_time)
+        login_limiter.hit(ip)
         raise HTTPException(401, tr(BAD_LOGIN))
     if not await run_in_threadpool(verify_password, data.password, row["password_hash"]):
+        login_limiter.hit(ip)
         raise HTTPException(401, tr(BAD_LOGIN))
     if not row["is_active"]:
         raise HTTPException(403, tr("Akkaunt bloklangan. Administrator bilan bog'laning"))
-    login_limiter.reset(ip)
     account_limiter.reset(key)
     user = {k: row[k] for k in FIELDS.replace(" ", "").split(",")}
     with get_db() as db:

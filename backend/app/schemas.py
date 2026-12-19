@@ -62,6 +62,11 @@ class ProfileIn(Strict):
     lang: Optional[Literal["uz", "ru", "en"]] = None
 
 
+class PrefsIn(Strict):
+    chat: bool
+    offers: bool
+
+
 class PasswordIn(Strict):
     current: str = Field(min_length=1, max_length=128)
     new: str = Field(min_length=8, max_length=128)

@@ -28,6 +28,10 @@ node progress.js
 | `auth.js` | Kirish/ro‘yxatdan o‘tish/parolni tiklash/OTP/sessiyalar (40) — serverni `REQUIRE_EMAIL_CODE=1` bilan ishga tushiring |
 | `i18n-crawl.js` | `node i18n-crawl.js en 1280` — barcha sahifani tilda ochib, tarjimasiz matn qidiradi |
 | `responsive-audit.js` | `WIDTHS=320,...,1920 UILANG=uz THEME=light node responsive-audit.js` — gorizontal skroll, kesilgan matn, kichik tugmalar, kontrast |
+| `drawers.js` | Batafsil yon panellar: KPI, diagramma ustuni, issiqlik xaritasi, voronka, odam profili, to‘lovlar/audit/tozalovchilar qatori, klaviatura, fokus, telefonda pastki oyna (28) |
+| `settings.js` | Admin sozlamalari (10 kategoriya, saqlash, o‘zgartirilmagan o‘zgarishlar ogohlantirishi, e’lon paneli, texnik ishlar) va foydalanuvchi sozlamalari (35) |
 | `performance.js` | Sahifa og‘irligi, LCP, CLS |
+
+**Eslatma:** server xotirasidagi tezlik cheklovlari (masalan, soatiga 30 ta surat yuklash) qayta-qayta ishga tushirilganda to‘lib qoladi — `progress.js` ketma-ket ko‘p marta yurgizilsa, serverni qayta ishga tushiring. `BLOCK_SW=1` service workerni o‘chirib ishlatadi.
 
 Skrinshotlar `e2e/out/` ga yoziladi (git’ga kirmaydi). Skriptlar faqat **demo akkauntlar** va **lokal** ma’lumot bilan ishlaydi; jonli saytga qarshi ishlatmang.

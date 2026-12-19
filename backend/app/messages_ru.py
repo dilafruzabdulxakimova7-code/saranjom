@@ -43,7 +43,6 @@ RU: dict[str, str] = {
     "Onlayn to'lov hozircha ulanmagan. Naqd to'lovni tanlang": "Онлайн-оплата пока не подключена. Выберите оплату наличными",
     "Narx o'zgargan. Yangi narx: {n} so'm. Sahifani yangilang": "Цена изменилась. Новая цена: {n} сум. Обновите страницу",
     "Sana yoki vaqt noto'g'ri": "Неверная дата или время",
-    "Faol buyurtmalar soni chegaraga yetdi (10 ta)": "Достигнут предел активных заказов (10)",
     "Bu buyurtma allaqachon yuborilgan": "Этот заказ уже отправлен",
     "Bu holatda buyurtmani bekor qilib bo'lmaydi": "В этом статусе заказ отменить нельзя",
     "Bekor qilish sababini yozing": "Укажите причину отмены",
@@ -107,4 +106,10 @@ RU: dict[str, str] = {
     "Bir turda ko'pi bilan {n} ta surat bo'lishi mumkin": "Одного вида фото может быть не больше {n}",
     "Faqat JPG, PNG yoki WEBP surat yuklash mumkin": "Можно загрузить только фото JPG, PNG или WEBP",
     "Surat topilmadi": "Фото не найдено",
+    "Faol buyurtmalar soni chegaraga yetdi ({n} ta)": "Достигнут предел активных заказов ({n})",
+    "Eng kam buyurtma summasi: {n} so'm": "Минимальная сумма заказа: {n} сум",
+    "Hozircha ro'yxatdan o'tish vaqtincha yopilgan": "Регистрация временно закрыта",
+    "Texnik ishlar olib borilmoqda. Buyurtma berish vaqtincha yopiq": "Идут технические работы. Оформление заказов временно закрыто",
+    "Tasdiqlashdan oldin shaxsni tasdiqlovchi hujjat va fotosurat yuklanishi kerak": "Перед подтверждением нужно загрузить документ и фото",
+    "Sozlamalar guruhi topilmadi": "Группа настроек не найдена",
 }

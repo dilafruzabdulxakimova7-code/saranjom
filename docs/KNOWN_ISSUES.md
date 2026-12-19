@@ -25,7 +25,12 @@ Hammasi halol, “tayyor” deb ko‘rsatilmagan.
 - Brauzer tili “en” bo‘lsa ham sayt o‘zbekcha ochiladi (inglizcha — tanlov bilan); rus tili brauzer bo‘yicha avtomatik.
 - Tahlil sahifasida davr ishning rejalashtirilgan sanasi bo‘yicha (to‘lov sanasi emas). Oldingi davr ma’lumoti bo‘lmasa foiz o‘zgarishi ko‘rsatilmaydi.
 - Bosh sahifadagi diagramma raqamlarida kichik qiymatlar jadvalda (ekran o‘quvchi uchun) va ustiga kelganda ko‘rinadi.
-- `docs/SECURITY_AUDIT.md` dagi ochiq masalalar (O-01…O-11): IP bo‘yicha cheklovni aylanib o‘tish, email tasdiqlash sozlamasi va h.k.
+- `docs/SECURITY_AUDIT.md` dagi ochiq masalalar (O-02, O-03, O-05, O-06, O-11 va O-01 qoldig‘i). **O-01:** kod tuzatilgan, lekin Render proksi zanjiri jonli tekshirilmagan (`TRUSTED_PROXY_HOPS=1` taxmin) — joylagandan keyin tekshirilsin.
+- **Qidiruv tizimlari:** ilova hash-marshrutli bitta sahifa, shuning uchun `sitemap.xml`da faqat bosh sahifa; ichki sahifalar indekslanmaydi (kirish talab qilinadigan sahifalar uchun bu to‘g‘ri). Open Graph rasmi (`img/og.jpg`) bor.
+- **Telefonda** juda tor ekranda (≤360 px) pastki menyuda faqat faol bo‘lim yozuvi ko‘rinadi, qolganlari ikonka (ekran o‘quvchi uchun matn bor). Zich diagrammalarda (30 kunlik daromad) ustun telefonda ingichka — bosish uchun bir oz aniqlik kerak, ma’lumot jadvalda ham bor.
+- **Boshqariladigan matnlar** (shior, e’lon, shartlar, maxfiylik, manzil, ish vaqti) uch tilda administrator tomonidan kiritiladi — avtomatik tarjima yo‘q; til bo‘sh qoldirilsa o‘zbekchasi ko‘rsatiladi.
+- Tizim sozlamalari (muhit o‘zgaruvchilari: kalitlar, SMTP, Supabase) **panelda tahrirlanmaydi** — faqat holati ko‘rsatiladi: maxfiy qiymat brauzerga chiqmasligi uchun.
+- **Test eslatmalari:** `e2e/progress.js` bir soatda 14 martadan ko‘p ishga tushirilsa, surat yuklash limiti (30/soat) to‘xtatadi — serverni qayta ishga tushiring. `drawers.js`ning serverdan keyingi **birinchi** ishga tushishida bir marta vaqt tugadi (4 ta keyingi ishga tushishda takrorlanmadi) — sovuq ishga tushish deb baholandi, sababi isbotlanmagan.
 - Ro‘yxatdan o‘tish uchun jonli saytda email relay ishlamasa va `REQUIRE_EMAIL_CODE` o‘zgarmagan bo‘lsa, hech kim ro‘yxatdan o‘ta olmaydi — Render’da `REQUIRE_EMAIL_CODE=0`.
 
 ## Egasi bajarishi kerak

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="SARANJOM">
+  <defs>
+    <linearGradient id="g1" x1="14" y1="8" x2="112" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#34d399"/><stop offset=".55" stop-color="#059669"/><stop offset="1" stop-color="#065f46"/></linearGradient>
+    <linearGradient id="g2" x1="46" y1="54" x2="82" y2="92" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient>
+    <linearGradient id="hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="glow" cx="64" cy="73" r="30" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a7f3d0" stop-opacity=".9"/><stop offset="1" stop-color="#a7f3d0" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="url(#g1)"/>
+  <path d="M0 40C0 18 18 0 40 0h48c22 0 40 18 40 40v6C100 62 40 62 0 46Z" fill="url(#hi)" opacity=".5"/>
+  <path d="M64 25 104 59v39a9 9 0 0 1-9 9H33a9 9 0 0 1-9-9V59Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="64" cy="73" r="30" fill="url(#glow)"/>
+  <path d="M64 53c2.6 11.5 6.7 15.6 18.5 19S70.6 80.6 64 93c-2.6-12.4-6.7-16-18.5-20C57.3 68.600 61.400 64.500 64 53Z" fill="url(#g2)"/>
+  <path d="M101 17l2.800 7 7 2.800-7 2.800-2.800 7-2.800-7-7-2.800 7-2.800Z" fill="#d1fae5"/>
+  <circle cx="15" cy="113" r="4.500" fill="#d1fae5" opacity=".95"/><circle cx="8.500" cy="103" r="2.400" fill="#d1fae5" opacity=".7"/>
+</svg>

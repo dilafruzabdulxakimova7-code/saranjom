@@ -18,6 +18,8 @@ services:
         value: saranjom-data
       - key: PUBLIC_URL
         sync: false
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"                  # TAXMIN: Render proksisi haqiqiy IP'ni X-Forwarded-For oxiriga qo'shadi. Joylagandan keyin tekshiring (docs/RELEASE_CHECKLIST.md)
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_KEY

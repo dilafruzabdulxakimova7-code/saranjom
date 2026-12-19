@@ -16,6 +16,9 @@
 - `tests/test_i18n.py` — inglizcha lug‘at ruscha lug‘atni to‘liq qoplaydi (`{n}` kabi joylar mos), serverdagi barcha xabarlar inglizcha mavjud, kirillitsa inglizcha matnga tushmagan; xato matni inglizcha keladi; katalog va buyurtma nomlari; email matnlari; eski baza migratsiyasi; `/uz` `/ru` `/en` manzillari.
 - Brauzerda **barcha rolning barcha sahifasi** (anonim, mijoz, tozalovchi, arizachi, admin — 50 sahifa) inglizcha (1280 px) va ruscha (390 px) ochilib, tarjimasiz o‘zbekcha matn qidirildi: **topilmadi** (qolgan belgilar — foydalanuvchining ismi “Administrator” va demo ma’lumotdagi o‘zbekcha sharhlar, bular interfeys matni emas).
 
+## Yangi qismlar (2026-12-19)
+Sozlamalar (admin 10 kategoriya, foydalanuvchi 7 bo‘lim), batafsil panellar, ilova sahifasi, shartlar/maxfiylik, e’lon paneli — hammasi 3 tilda (160 dan ortiq yangi matn, ru+en). Administrator kiritadigan matnlar (shior, e’lon, shartlar, maxfiylik, manzil, ish vaqti) uchun **uch til maydoni** bor; bo‘sh til o‘zbekchaga tushadi. Brauzerda 50 sahifa en (1280) va ru (390) da qayta tekshirildi: tarjimasiz matn **0** (ruscha ro‘yxatdagi yagona “Administrator” — demo adminning ismi, tarjima emas).
+
 ## Cheklovlar (halol)
 - Foydalanuvchi yozgan matn (sharh, izoh, tozalovchi haqidagi ma’lumot, manzil) tarjima qilinmaydi — qanday yozilgan bo‘lsa shunday ko‘rinadi.
 - Demo ma’lumotdagi sharhlar o‘zbekcha.

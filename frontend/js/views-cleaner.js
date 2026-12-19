@@ -60,11 +60,11 @@ async function dashboard() {
   const c = d.counts;
   return { title: t('Bosh sahifa'), html: html`${banner('cleaner', `${t('Salom')}, ${state.user.full_name.split(' ')[0]}!`, d.today.length ? t('Bugun {n} ta ishingiz bor', { n: d.today.length }) : c.offers ? t('{n} ta yangi taklif sizni kutyapti', { n: c.offers }) : t("Hozircha yangi taklif yo'q"),
     html`<label class="switch"><input type="checkbox" data-change="avail" ${d.profile.is_available ? 'checked' : ''}><span>${t('Ish qabul qilaman')}</span></label><a class="btn" href="#/cleaner/offers">${t('Takliflar')} (${c.offers})</a>`)}
-    <div class="kpis"><a class="kpi" href="#/cleaner/offers"><b>${c.offers}</b><span>${t('Yangi takliflar')}</span></a><a class="kpi" href="#/cleaner/jobs"><b>${c.upcoming}</b><span>${t('Kutilayotgan ishlar')}</span></a>
-      <div class="kpi"><b>${money(d.earnings.month)}</b><span>${t('Shu oy daromadi')}</span></div><div class="kpi"><b>${d.rating.avg ? d.rating.avg + ' ★' : '—'}</b><span>${t('Reyting')} (${d.rating.n})</span></div></div>
+    <div class="kpis"><a class="kpi" href="#/cleaner/offers"><b>${c.offers}</b><span>${t('Yangi takliflar')}</span></a><button type="button" class="kpi drill" data-drawer="upcoming"><b>${c.upcoming}</b><span>${t('Kutilayotgan ishlar')}</span></button>
+      <button type="button" class="kpi drill" data-drawer="earn" data-arg=""><b>${money(d.earnings.month)}</b><span>${t('Shu oy daromadi')}</span></button><button type="button" class="kpi drill" data-drawer="rating" data-arg="all"><b>${d.rating.avg ? d.rating.avg + ' ★' : '—'}</b><span>${t('Reyting')} (${d.rating.n})</span></button></div>
     <div class="grid two-col"><div>
       <h2 class="first">${t('Bugungi ishlar')}</h2>${d.today.length ? d.today.map((b) => bookingRow(b, `/cleaner/jobs/${b.id}`, `${b.customer?.full_name || ''}`)) : empty(t("Bugun ishlar yo'q"), html`<a class="btn ghost" href="#/cleaner/schedule">${icon('calendar', 18)} ${t('Jadvalni ochish')}</a>`)}
-      ${monthlyChart(t('Oylik daromad'), d.monthly)}
+      ${monthlyChart(t('Oylik daromad'), d.monthly, 'earn')}
       <p class="muted">${t('Jami topilgan')}: ${money(d.earnings.total)} · ${c.completed} ${t('ta ish')} · <a href="#/cleaner/earnings">${t('Batafsil')} →</a></p></div>
     <div><h2 class="first">${t('Daraja va yutuqlar')}</h2>${levelCard(d.level)}
       <div class="card" data-reveal><div class="row between"><h3>${t('Baholar')}</h3><a class="more" href="#/cleaner/reviews">${t('Hammasi')} →</a></div>${ratingDist(d.rating_dist)}</div></div></div>` };

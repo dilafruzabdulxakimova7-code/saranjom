@@ -7,7 +7,7 @@ import { installCard } from './pwa.js';
 // ---------- Umumiy bo'laklar ----------
 export const DOC_LABELS = { id_card: 'Shaxsni tasdiqlovchi hujjat', photo: 'Fotosurat', reference: 'Tavsiyanoma' };
 /** Har rol o'z rangida: mijoz — zumrad, tozalovchi — dengiz, administrator — to'q ko'k. */
-export const banner = (role, title, sub, actions = '') => html`<section class="banner ${role}"><div><h1>${title}</h1><p>${sub}</p></div><div class="banner-actions">${actions}</div></section>`;
+export const banner = (role, title, sub, actions = '') => html`<section class="banner ${role}"><span class="shine" aria-hidden="true"></span><div><h1>${title}</h1><p>${sub}</p></div><div class="banner-actions">${actions}</div></section>`;
 
 export const favButton = (service, on) => html`<button type="button" class="icon-btn fav ${on ? 'on' : ''}" data-act="fav" data-id="${service.id}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${t('Sevimli')}: ${loc(service)}">${on ? '♥' : '♡'}</button>`;
 act.fav = async (el) => {
@@ -37,14 +37,14 @@ inputs['pw-meter'] = (el) => {
 export function samePassword(value, again, field) {
   if (value !== again) { const msg = t('Parollar bir xil emas'); throw new ApiError(msg, 422, [{ field, msg }]); }
 }
-const deviceName = (ua = '') => {
+export const deviceName = (ua = '') => {
   const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
   return [browser, os].filter(Boolean).join(' · ');
 };
 
 // ---------- Passkey ----------
-const passkeyCard = (items) => html`<div class="card"><h3>${t('Passkey va biometriya')}</h3>
+export const passkeyCard = (items) => html`<div class="card"><h3>${t('Passkey va biometriya')}</h3>
   <p class="muted">${t("Barmoq izi, yuz yoki PIN bilan parolsiz kiring. Biometrik ma'lumot qurilmangizdan chiqmaydi — saytga faqat tasdiq keladi.")}</p>
   ${items.map((k) => html`<div class="row between wrap sess"><div><b>${k.name}</b><small>${t("Qo'shilgan")}: ${fmtStamp(k.created_at)}${k.last_used_at ? ` · ${t('Oxirgi kirish')}: ${fmtStamp(k.last_used_at)}` : ''}${k.backed_up ? ` · ${t('qurilmalar orasida sinxronlanadi')}` : ''}</small></div>
     <button type="button" class="btn ghost sm danger-t" data-act="passkey-delete" data-id="${k.id}">${t("O'chirish")}</button></div>`)}
@@ -140,36 +140,22 @@ forms.send = async (form) => {
 };
 
 // ---------- Profil va sozlamalar ----------
-async function account() {
-  const [sess, keys] = await Promise.all([get('/api/account/sessions'), get('/api/account/passkeys')]);
-  const u = state.user;
-  return {
-    title: t('Profil'),
-    html: html`<h1>${t('Profil va xavfsizlik')}</h1>
-    <div class="grid two-col">
-    <form data-form="profile" class="card form"><h3>${t("Shaxsiy ma'lumotlar")}</h3>
+/** Profil sahifasi bo'laklari (views-settings.js kategoriyalarga joylaydi). */
+export const profileForms = {
+  profile: () => { const u = state.user; return html`<form data-form="profile" class="card form"><h3>${t("Shaxsiy ma'lumotlar")}</h3>
       <label class="field"><span>${t('Ism va familiya')}</span><input name="full_name" value="${u.full_name}" required minlength="2" maxlength="80"></label>
       <label class="field"><span>Email</span><input value="${u.email}" disabled></label>
       <label class="field"><span>${t('Telefon')}</span><input name="phone" value="${u.phone || ''}" placeholder="+998 90 123 45 67"></label>
       <label class="field"><span>${t('Til')}</span><select name="lang">${Object.entries(LANGS).map(([k, v]) => html`<option value="${k}" ${lang === k ? 'selected' : ''}>${v}</option>`)}</select></label>
-      <p class="form-err" hidden></p><button class="btn" type="submit">${t('Saqlash')}</button></form>
-    ${passkeyCard(keys.items)}
-    ${installCard()}
-    <form data-form="password" class="card form"><h3>${t("Parolni o'zgartirish")}</h3>
+      <p class="form-err" hidden></p><button class="btn" type="submit">${t('Saqlash')}</button></form>`; },
+  password: () => html`<form data-form="password" class="card form"><h3>${t("Parolni o'zgartirish")}</h3>
       <label class="field"><span>${t('Joriy parol')}</span>${pwInput('current', 'current-password')}</label>
       <label class="field"><span>${t('Yangi parol')}</span>${pwInput('new', 'new-password', { min: true, meter: true })}</label>${pwRules()}
       <label class="field"><span>${t('Parolni takrorlang')}</span>${pwInput('new2', 'new-password')}</label>
-      <p class="form-err" hidden></p><button class="btn" type="submit">${t("O'zgartirish")}</button></form></div>
-    <div class="card"><h3>${t("Ko'rinish")}</h3><div class="seg" role="radiogroup" aria-label="${t('Mavzu')}">
-      ${[['system', t("Tizim bo'yicha")], ['light', t("Yorug'")], ['dark', t("Qorong'i")]].map(([v, label]) => html`<label><input type="radio" name="theme" value="${v}" data-change="theme-choice" ${window.sjTheme.get() === v ? 'checked' : ''}><span>${label}</span></label>`)}</div></div>
-    <button class="btn ghost block hide-l" data-act="logout">${icon('out', 18)} ${t('Chiqish')}</button>
-    <div class="card"><div class="row between"><h3>${t('Faol qurilmalar')}</h3><button class="btn ghost sm" data-act="logout-all">${t('Boshqa qurilmalardan chiqish')}</button></div>
-      ${sess.items.map((s) => html`<div class="row between sess"><div><b>${s.current ? t('Shu qurilma') : deviceName(s.user_agent) || t('Qurilma')}</b><small>${s.ip} · ${fmtStamp(s.last_seen)}</small></div>${s.current ? '' : html`<button class="btn ghost sm" data-act="revoke" data-id="${s.id}">${t('Chiqarish')}</button>`}</div>`)}</div>
-    ${u.is_demo ? '' : html`<form data-form="delete-account" class="card form danger-zone"><h3>${t("Akkauntni o'chirish")}</h3><p class="muted">${t("Shaxsiy ma'lumotlar o'chiriladi, buyurtmalar tarixi anonim saqlanadi. Bu amalni qaytarib bo'lmaydi.")}</p>
-      <label class="field"><span>${t('Parolni tasdiqlang')}</span>${pwInput('password', 'current-password')}</label><p class="form-err" hidden></p><button class="btn danger" type="submit">${t("Akkauntni o'chirish")}</button></form>`}`,
-  };
-}
-inputs['theme-choice'] = (el) => { window.sjTheme.set(el.value); refresh(); };
+      <p class="form-err" hidden></p><button class="btn" type="submit">${t("O'zgartirish")}</button></form>`,
+  remove: () => html`<form data-form="delete-account" class="card form danger-zone"><h3>${t("Akkauntni o'chirish")}</h3><p class="muted">${t("Shaxsiy ma'lumotlar o'chiriladi, buyurtmalar tarixi anonim saqlanadi. Bu amalni qaytarib bo'lmaydi.")}</p>
+      <label class="field"><span>${t('Parolni tasdiqlang')}</span>${pwInput('password', 'current-password')}</label><p class="form-err" hidden></p><button class="btn danger" type="submit">${t("Akkauntni o'chirish")}</button></form>`,
+};
 forms.profile = async (form) => {
   const d = formData(form);
   const r = await patch('/api/account/profile', { full_name: d.full_name, phone: d.phone, lang: d.lang });
@@ -194,5 +180,4 @@ export const sharedRoutes = [
   { path: '/notifications', roles: ['customer', 'cleaner', 'admin'], render: notifications },
   { path: '/chat', roles: ['customer', 'cleaner', 'admin'], render: chats },
   { path: '/chat/:id', roles: ['customer', 'cleaner', 'admin'], render: chatRoom },
-  { path: '/account', roles: ['customer', 'cleaner', 'admin'], render: account },
 ];

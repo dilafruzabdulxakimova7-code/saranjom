@@ -171,6 +171,61 @@ def test_phone_formatting_does_not_reset_the_per_account_limit(monkeypatch):
     assert 429 in codes, codes
 
 
+def test_a_successful_login_does_not_refill_the_ip_failure_budget(monkeypatch):
+    """O-07: o'z akkauntiga muvaffaqiyatli kirib turgan hujumchi boshqa akkauntlarni "sepib" (spray) cheksiz urinishi mumkin edi."""
+    from app.security import login_limiter
+    _, mine = make_user("customer")
+    monkeypatch.setattr(auth, "client_ip", lambda request: "10.9.0.1")
+    login_limiter.reset("10.9.0.1")
+    for i in range(settings.LOGIN_ATTEMPTS - 1):
+        assert _login(f"yoq-{i}@t.uz", "Xato-Parol-1").status_code == 401           # har bir email uchun bitta urinish: faqat IP chegarasi to'xtatadi
+    assert _login(mine["email"], PASSWORD).status_code == 200                       # o'z akkaunti bilan kirdi
+    after = [_login(f"yana-{i}@t.uz", "Xato-Parol-2").status_code for i in range(3)]
+    assert 429 in after, after
+
+
+def test_many_successful_logins_from_one_ip_are_never_throttled(monkeypatch):
+    """Ofis yoki umumiy Wi-Fi ortidagi to'g'ri foydalanuvchilar bir-birini bloklamasligi kerak."""
+    from app.security import login_limiter
+    _, user = make_user("customer")
+    monkeypatch.setattr(auth, "client_ip", lambda request: "10.9.0.2")
+    login_limiter.reset("10.9.0.2")
+    monkeypatch.setattr(auth.account_limiter, "limit", 1000)
+    codes = [_login(user["email"], PASSWORD).status_code for _ in range(settings.LOGIN_ATTEMPTS * 3)]
+    assert set(codes) == {200}, codes
+
+
+def _req(xff=None, peer="172.16.0.9"):
+    from types import SimpleNamespace
+    return SimpleNamespace(headers={"x-forwarded-for": xff} if xff is not None else {}, client=SimpleNamespace(host=peer))
+
+
+def test_client_ip_ignores_forwarded_header_unless_proxies_are_declared(monkeypatch):
+    """O-01: mijoz yuborgan X-Forwarded-For'ga ishonilsa, hujumchi har so'rovda "yangi IP" bo'lib IP chegarasini aylanib o'tadi."""
+    from app.security import client_ip
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 0)
+    assert client_ip(_req("6.6.6.6")) == "172.16.0.9"
+
+
+def test_client_ip_takes_the_entry_added_by_our_own_proxy(monkeypatch):
+    from app.security import client_ip
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 1)
+    assert client_ip(_req("6.6.6.6, 9.9.9.9")) == "9.9.9.9"                         # chapdagisi hujumchi yozgani, o'ngdagisini proksimiz qo'shgan
+    assert client_ip(_req("9.9.9.9")) == "9.9.9.9"
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 2)
+    assert client_ip(_req("6.6.6.6, 9.9.9.9, 10.0.0.1")) == "9.9.9.9"
+    assert client_ip(_req("2001:db8::1, 10.0.0.1")) == "2001:db8::1"
+
+
+def test_client_ip_falls_back_to_the_peer_when_the_header_cannot_be_trusted(monkeypatch):
+    from app.security import client_ip
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 2)
+    assert client_ip(_req("9.9.9.9")) == "172.16.0.9"                               # kutilganidan kam yozuv: proksi zanjiri to'liq emas
+    assert client_ip(_req(None)) == "172.16.0.9"
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 1)
+    assert client_ip(_req("6.6.6.6, <script>")) == "172.16.0.9"                     # IP emas
+
+
 # ---------------- Parolni tiklash: akkaunt borligi sezilmasin ----------------
 def test_forgot_answers_the_same_for_known_and_unknown_emails(monkeypatch):
     _, user = make_user("customer")

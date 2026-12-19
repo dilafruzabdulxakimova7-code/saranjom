@@ -5,12 +5,13 @@ import sqlite3
 
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
+from starlette.responses import Response
 from starlette.routing import Route
 
 from ..db import get_db, one, rows
 from ..i18n import tr
 from ..levels import progress
-from ..schemas import AddressIn, CleanerProfileIn, MessageIn
+from ..schemas import AddressIn, CleanerProfileIn, MessageIn, PrefsIn
 from ..security import message_limiter, require
 from ..utils import fmt_dt, now_local, notify, notify_admins, ok, parse_body, path_int, q_int
 from .bookings import booking_view, cleaner_approved, get_visible
@@ -284,6 +285,54 @@ async def send_message(request: Request):
 
 
 @require()
+async def get_prefs(request: Request):
+    with get_db() as db:
+        row = db.execute("SELECT prefs FROM users WHERE id = ?", (request.state.user["id"],)).fetchone()
+    stored = json.loads(row["prefs"] or "{}")
+    return ok({"prefs": {"chat": stored.get("chat", True), "offers": stored.get("offers", True)}})
+
+
+@require()
+async def put_prefs(request: Request):
+    data = await parse_body(request, PrefsIn)
+    with get_db(immediate=True) as db:
+        db.execute("UPDATE users SET prefs = ? WHERE id = ?", (json.dumps({"chat": data.chat, "offers": data.offers}), request.state.user["id"]))
+    return ok({"prefs": {"chat": data.chat, "offers": data.offers}})
+
+
+def _own_view(b: dict, uid: int) -> dict:
+    """Eksportdagi buyurtma ilovadagi bilan bir xil ko'rinadi: mijoz to'lagan summani, tozalovchi esa faqat o'z ulushini (`cleaner_payout`) oladi — umumiy narx va komissiya tozalovchiga ko'rsatilmaydi."""
+    b = dict(b)
+    if b["customer_id"] == uid:
+        b.pop("cleaner_payout")
+    else:
+        b.pop("price_total")
+    b.pop("customer_id"), b.pop("cleaner_id")
+    return b
+
+
+@require()
+async def export_data(request: Request):
+    """Foydalanuvchi o'z ma'lumotlarini yuklab oladi (JSON). Parol xeshi, sessiya tokenlari va boshqa odamlar ma'lumoti kirmaydi."""
+    user = request.state.user
+    with get_db() as db:
+        profile = one(db.execute("SELECT id, full_name, email, phone, role, lang, email_verified, created_at FROM users WHERE id = ?", (user["id"],)))
+        data = {
+            "exported_at": fmt_dt(now_local()), "profile": profile,
+            "addresses": rows(db.execute("SELECT label, street, apartment, notes, area_id, created_at FROM addresses WHERE user_id = ?", (user["id"],))),
+            "bookings": [_own_view(b, user["id"]) for b in rows(db.execute(
+                "SELECT id, status, customer_id, cleaner_id, service_name_uz, area_name_uz, scheduled_at, price_total, cleaner_payout, payment_method, payment_status, rooms, bathrooms, created_at "
+                "FROM bookings WHERE customer_id = ? OR cleaner_id = ? ORDER BY id", (user["id"], user["id"])))],
+            "reviews": rows(db.execute("SELECT booking_id, rating, comment, created_at FROM reviews WHERE customer_id = ? OR cleaner_id = ? ORDER BY id", (user["id"], user["id"]))),
+            "favorites": [r["service_id"] for r in db.execute("SELECT service_id FROM favorites WHERE user_id = ?", (user["id"],))],
+            "devices": rows(db.execute("SELECT user_agent, ip, created_at, last_seen FROM sessions WHERE user_id = ? AND revoked_at IS NULL", (user["id"],))),
+            "passkeys": rows(db.execute("SELECT name, created_at, last_used_at FROM passkeys WHERE user_id = ?", (user["id"],))),
+            "notifications_total": db.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ?", (user["id"],)).fetchone()[0],
+        }
+    return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json", headers={"content-disposition": f'attachment; filename="saranjom-data-{user["id"]}.json"'})
+
+
+@require()
 async def conversations(request: Request):
     user = request.state.user
     with get_db() as db:
@@ -348,6 +397,9 @@ routes = [
     Route("/api/cleaner/profile", cleaner_update, methods=["PATCH"]),
     Route("/api/cleaner/reviews", cleaner_reviews, methods=["GET"]),
     Route("/api/cleaner/reapply", reapply, methods=["POST"]),
+    Route("/api/account/prefs", get_prefs, methods=["GET"]),
+    Route("/api/account/prefs", put_prefs, methods=["PUT"]),
+    Route("/api/account/export", export_data, methods=["GET"]),
     Route("/api/chats", conversations, methods=["GET"]),
     Route("/api/bookings/{id}/messages", list_messages, methods=["GET"]),
     Route("/api/bookings/{id}/messages", send_message, methods=["POST"]),

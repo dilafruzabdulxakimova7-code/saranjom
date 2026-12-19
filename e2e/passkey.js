@@ -32,7 +32,7 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
   await page.fill('input[name="password"]', 'Saranjom-2026');
   await page.click('form[data-form="login"] button[type="submit"]');
   await page.waitForFunction(() => location.hash.startsWith('#/customer'));
-  await go('/account');
+  await go('/account?s=security');
   const form = page.locator('form[data-form="passkey"]');
   check('account page offers to add this device', (await form.count()) === 1);
   check('device name is prefilled', (await form.locator('input[name="name"]').inputValue()).includes('Chrome'));
@@ -75,7 +75,7 @@ const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 
 
   await page.click('[data-act="passkey-login"]');
   await page.waitForFunction(() => location.hash.startsWith('#/customer'));
-  await go('/account');
+  await go('/account?s=security');
   await page.click('[data-act="passkey-delete"]');
   await page.locator('dialog button, .modal button, .sheet button').filter({ hasText: "O'chirish" }).last().click();
   await page.waitForFunction(() => !document.querySelector('[data-act="passkey-delete"]'));

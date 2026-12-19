@@ -43,7 +43,6 @@ EN: dict[str, str] = {
     "Onlayn to'lov hozircha ulanmagan. Naqd to'lovni tanlang": "Online payment is not connected yet. Choose cash",
     "Narx o'zgargan. Yangi narx: {n} so'm. Sahifani yangilang": "The price has changed. New price: {n} UZS. Refresh the page",
     "Sana yoki vaqt noto'g'ri": "Invalid date or time",
-    "Faol buyurtmalar soni chegaraga yetdi (10 ta)": "You have reached the limit of active bookings (10)",
     "Bu buyurtma allaqachon yuborilgan": "This booking has already been sent",
     "Bu holatda buyurtmani bekor qilib bo'lmaydi": "A booking in this state cannot be cancelled",
     "Bekor qilish sababini yozing": "Write the reason for cancelling",
@@ -106,4 +105,10 @@ EN: dict[str, str] = {
     "Bir turda ko'pi bilan {n} ta surat bo'lishi mumkin": "There can be at most {n} photos of one kind",
     "Faqat JPG, PNG yoki WEBP surat yuklash mumkin": "Only JPG, PNG or WEBP photos can be uploaded",
     "Surat topilmadi": "Photo not found",
+    "Faol buyurtmalar soni chegaraga yetdi ({n} ta)": "You have reached the limit of active bookings ({n})",
+    "Eng kam buyurtma summasi: {n} so'm": "The minimum booking amount is {n} UZS",
+    "Hozircha ro'yxatdan o'tish vaqtincha yopilgan": "Sign-up is temporarily closed",
+    "Texnik ishlar olib borilmoqda. Buyurtma berish vaqtincha yopiq": "Maintenance is under way. Booking is temporarily closed",
+    "Tasdiqlashdan oldin shaxsni tasdiqlovchi hujjat va fotosurat yuklanishi kerak": "An ID document and a photo must be uploaded before approval",
+    "Sozlamalar guruhi topilmadi": "Settings group not found",
 }

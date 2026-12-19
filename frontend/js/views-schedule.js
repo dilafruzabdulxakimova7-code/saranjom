@@ -12,7 +12,7 @@ const monday = (s) => addDays(s, -((new Date(s + 'T00:00:00Z').getUTCDay() + 6) 
 const dm = (s) => `${s.slice(8, 10)}.${s.slice(5, 7)}`;
 const clock = (stamp, minutes) => { const [h, m] = stamp.slice(11, 16).split(':').map(Number), e = h * 60 + m + minutes; return `${stamp.slice(11, 16)}–${String(Math.floor(e / 60) % 24).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`; };
 
-const jobCard = (b) => html`<a class="sched-job ${b.status}" href="#/cleaner/jobs/${b.id}"><span class="sj-time">${clock(b.scheduled_at, b.duration_min)}</span><b>${loc(b, 'service_name')}</b>
+const jobCard = (b) => html`<a class="sched-job ${b.status}" href="#/cleaner/jobs/${b.id}" data-drawer="booking" data-arg="${b.id}"><span class="sj-time">${clock(b.scheduled_at, b.duration_min)}</span><b>${loc(b, 'service_name')}</b>
   <small>${loc(b, 'area_name')}${b.customer ? ` · ${b.customer.full_name.split(' ')[0]}` : ''}</small><small class="sj-pay">${money(b.cleaner_payout)}</small>
   ${b.status === 'in_progress' && b.progress?.total ? html`<span class="mini-bar"><i style="width:${Math.round((b.progress.done / b.progress.total) * 100)}%"></i></span>` : ''}</a>`;
 
@@ -50,7 +50,7 @@ async function earnings({ query }) {
       <div class="kpi2" data-reveal><div class="kpi2-top"><span class="ic-bub sm">${icon('check', 18)}</span></div><b>${fmtNum(d.jobs)}</b><span>${t('Bajarilgan ishlar')}</span></div>
       <div class="kpi2" data-reveal><div class="kpi2-top"><span class="ic-bub sm">${icon('tag', 18)}</span></div><b>${money(d.avg)}</b><span>${t("Bir ishga o'rtacha")}</span></div>
       <div class="kpi2" data-reveal><div class="kpi2-top"><span class="ic-bub sm">${icon('award', 18)}</span></div><b>${money(d.best_month_total)}</b><span>${t('Eng yaxshi oy')}</span></div></div>
-    <div class="grid two-col"><div class="card" data-reveal><h3>${t('Oylik daromad')}</h3><div class="chart" aria-hidden="true">${dash.monthly.map((m) => html`<div class="col" title="${monthLabel(m.month)}: ${money(m.total)}"><i class="${m.total ? '' : 'zero'}" style="height:${Math.round((m.total / max) * 100)}%"></i><small>${m.month.slice(5)}</small></div>`)}</div></div>
+    <div class="grid two-col"><div class="card" data-reveal><h3>${t('Oylik daromad')}</h3><div class="chart" aria-hidden="true">${dash.monthly.map((m) => html`<div class="col" title="${monthLabel(m.month)}: ${money(m.total)}" data-drawer="earn" data-arg="${m.month}" role="button" tabindex="0"><i class="${m.total ? '' : 'zero'}" style="height:${Math.round((m.total / max) * 100)}%"></i><small>${m.month.slice(5)}</small></div>`)}</div></div>
       <div class="card" data-reveal><h3>${t('Xizmatlar bo\'yicha')}</h3>${d.by_service.length ? barList(d.by_service) : html`<p class="muted">${t("Ma'lumot yo'q")}</p>`}</div></div>
     <h2>${t('Bajarilgan ishlar')}</h2>
     ${d.items.length ? html`<div class="card table-card"><table class="mini earn"><thead><tr><th>${t('Sana')}</th><th>${t('Xizmat')}</th><th>${t('Hudud')}</th><th class="right">${t('Daromad')}</th></tr></thead>

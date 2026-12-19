@@ -98,13 +98,28 @@ def fmt_dt(dt: datetime) -> str:
     return dt.strftime(FMT)
 
 
+PREF_FOR = {"message_new": "chat", "offer_new": "offers"}
+
+
 def notify(db, user_id: int, type_: str, link: str = "", **params) -> None:
-    """Bildirishnoma kod + parametrlar bilan saqlanadi; matnni frontend foydalanuvchi tilida chiqaradi."""
+    """Bildirishnoma kod + parametrlar bilan saqlanadi; matnni frontend foydalanuvchi tilida chiqaradi.
+    Foydalanuvchi o'chirgan tur (chat xabari, yangi taklif) yozilmaydi; buyurtma holati va xavfsizlik xabarlari doim keladi."""
+    pref = PREF_FOR.get(type_)
+    if pref:
+        row = db.execute("SELECT prefs FROM users WHERE id = ?", (user_id,)).fetchone()
+        try:
+            if row and json.loads(row["prefs"] or "{}").get(pref) is False:
+                return
+        except ValueError:
+            pass
     db.execute("INSERT INTO notifications (user_id, type, params, link) VALUES (?, ?, ?, ?)",
                (user_id, type_, json.dumps(params, ensure_ascii=False), link))
 
 
 def notify_admins(db, type_: str, link: str = "", **params) -> None:
+    from .site_settings import alert_enabled
+    if not alert_enabled(db, type_):          # administrator sozlamalarda o'chirgan bildirishnoma turi
+        return
     for r in db.execute("SELECT id FROM users WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL").fetchall():
         notify(db, r["id"], type_, link, **params)
 

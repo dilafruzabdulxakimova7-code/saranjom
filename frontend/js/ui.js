@@ -72,27 +72,46 @@ export const delta = (now, prev, higherIsBetter = true) => {
 };
 
 /** Daraja kartasi: hozirgi daraja, keyingisigacha foiz va nima yetishmayotgani. */
-export const levelCard = (lv) => {
+export const levelCard = (lv, drill = true) => {
   const need = lv.needs, have = lv.have;
   const line = (ok, text) => html`<li class="${ok ? 'ok' : ''}">${icon(ok ? 'check' : 'clock', 15)}<span>${text}</span></li>`;
-  return html`<div class="card level-card" data-reveal><div class="level-top">${ring(lv.pct, `${lv.pct}%`, 84)}<div><small>${t('Sizning darajangiz')}</small><div class="level-now">${levelBadge(lv.level)}</div>
+  return html`<div class="card level-card ${drill ? 'drill' : ''}" data-reveal ${drill ? raw('data-drawer="level" role="button" tabindex="0"') : ''}><div class="level-top">${ring(lv.pct, `${lv.pct}%`, 84)}<div><small>${t('Sizning darajangiz')}</small><div class="level-now">${levelBadge(lv.level)}</div>
       ${lv.next ? html`<small>${t('Keyingi daraja')}: <b>${t(LEVELS[lv.next])}</b></small>` : html`<small>${t('Eng yuqori darajadasiz')}</small>`}</div></div>
     ${need ? html`<ul class="level-req">${line(have.completed >= need.completed, `${have.completed}/${need.completed} ${t('ish')}`)}
       ${need.rating ? line((have.rating || 0) >= need.rating, `${t('Reyting')}: ${have.rating ?? '—'} / ${need.rating}`) : ''}${need.reviews ? line(have.reviews >= need.reviews, `${have.reviews}/${need.reviews} ${t('sharh')}`) : ''}</ul>` : ''}</div>`;
 };
 
 /** Baholar taqsimoti: 5 dan 1 gacha nechta baho. */
-export const ratingDist = (dist) => {
+export const ratingDist = (dist, drill = true) => {
   const total = Object.values(dist).reduce((a, b) => a + b, 0);
-  return html`<ul class="dist">${[5, 4, 3, 2, 1].map((n) => html`<li><span class="stars">${stars(n).slice(0, n)}</span><span class="fbar"><i style="width:${total ? Math.round((dist[n] / total) * 100) : 0}%"></i></span><b>${dist[n]}</b></li>`)}</ul>`;
+  return html`<ul class="dist">${[5, 4, 3, 2, 1].map((n) => html`<li ${drill ? raw(`data-drawer="rating" data-arg="${n}" role="button" tabindex="0"`) : ''}><span class="stars">${stars(n).slice(0, n)}</span><span class="fbar"><i style="width:${total ? Math.round((dist[n] / total) * 100) : 0}%"></i></span><b>${dist[n]}</b></li>`)}</ul>`;
 };
 
 const shortMoney = (n) => (n >= 1e6 ? t('{n} mln', { n: (n / 1e6).toFixed(1) }) : n >= 1000 ? t('{n} ming', { n: Math.round(n / 1000) }) : String(n));
 /** Oxirgi oylar bo'yicha ustunli diagramma (bitta rang). Faqat eng katta va joriy oy yozuvli, qolganlari jadvalda va ustiga borganda. */
-export function monthlyChart(title, monthly) {
+export function monthlyChart(title, monthly, drawer = '') {
   const max = Math.max(1, ...monthly.map((m) => m.total));
   const label = (m) => `${m.month.slice(5)}.${m.month.slice(0, 4)}`;
-  return html`<div class="card" data-reveal><h3>${title}</h3><div class="chart" aria-hidden="true">${monthly.map((m, i) => html`<div class="col" title="${label(m)}: ${money(m.total)}">
+  return html`<div class="card" data-reveal><h3>${title}</h3><div class="chart" aria-hidden="true">${monthly.map((m, i) => html`<div class="col" title="${label(m)}: ${money(m.total)}" ${drawer ? raw(`data-drawer="${drawer}" data-arg="${m.month}" role="button" tabindex="0"`) : ''}>
       <span>${m.total && (m.total === max || i === monthly.length - 1) ? shortMoney(m.total) : ''}</span><i class="${m.total ? '' : 'zero'}" style="height:${Math.round((m.total / max) * 100)}%"></i><small>${m.month.slice(5)}</small></div>`)}</div>
     <table class="sr-only"><caption>${title}</caption><tbody>${monthly.map((m) => html`<tr><th scope="row">${label(m)}</th><td>${money(m.total)}</td></tr>`)}</tbody></table></div>`;
+}
+
+/** Yuklanayotgan sahifa uchun skelet. */
+export const skeleton = () => html`<div class="skel-page" aria-busy="true" aria-label="${t('Yuklanmoqda...')}"><div class="skel skel-banner"></div><div class="skel-row"><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div></div><div class="skel skel-block"></div></div>`;
+
+/** [data-tilt]: sichqoncha ustiga kelganda 3D og'ish va yorug'lik dog'i. Faqat aniq ko'rsatkich (sichqoncha) va harakat cheklanmagan bo'lsa. */
+export function tiltEffects(root = document) {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches || reduced()) return;
+  root.querySelectorAll('[data-tilt]').forEach((el) => {
+    if (el.dataset.tiltOn) return;
+    el.dataset.tiltOn = '1';
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, k = +(el.dataset.tilt || 6);
+      el.style.setProperty('--ry', `${(x - 0.5) * 2 * k}deg`); el.style.setProperty('--rx', `${(0.5 - y) * 2 * k}deg`);
+      el.style.setProperty('--mx', `${x * 100}%`); el.style.setProperty('--my', `${y * 100}%`);
+      el.classList.add('tilting');
+    });
+    el.addEventListener('pointerleave', () => { el.classList.remove('tilting'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); });
+  });
 }

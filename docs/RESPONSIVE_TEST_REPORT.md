@@ -24,8 +24,15 @@ Skript: `e2e/responsive-audit.js` (Chromium, telefon emulyatsiyasi). Har bir sah
 3. **Bosish maydoni:** “Hammasi →”, “Batafsil →”, “Parolni unutdingizmi?” va kirish sahifasi logotipi 25–32 px balandlikda edi → kamida 44 px.
 4. Avvalgi bosqichlardan: admin sanalar maydoni 360 da 13 px chiqishi, “960 ming” yozuvining o‘ralishi (tuzatilgan).
 
+## Glass dizayn bosqichida (2026-12-19) topilgan va tuzatilgan
+1. **Parol maydoni 14.7 px** (yorliq shriftini meros olardi) → iOS’da fokusda sahifa yaqinlashardi. Hamma `input/select/textarea` endi 16 px (`1rem`).
+2. **320 px, ruscha admin paneli:** kartalar 311 px (5 px gorizontal chiqish) → grid bolalariga `min-width: 0`, diagramma `max-width: 100%`.
+3. **320–360 px pastki menyu:** ruscha/o‘zbekcha yozuvlar qirqilardi → ≤ 360 px da faqat faol bo‘lim yozuvi (to‘liq), qolganlari ikonka (ekran o‘quvchi uchun matn bor); 361–430 px da yozuv `0.6rem`.
+4. Sensorli qurilmada (`pointer: coarse`) zich ro‘yxat qatorlari, matnli tugmalar va logotip kamida 44 px.
+
 ## Qolgan, hal qilinmagan kuzatuvlar (halol)
 - “16 px dan kichik maydon”: belgilash katakchalari (checkbox/radio) — brauzerning standart o‘lchami; matn kiritiladigan maydonlar 16 px (iOS’da yaqinlashtirish yo‘q).
+- Admin ro‘yxatlaridagi ism / `№` havolalari (batafsil panelni ochadi) sensorli qurilmada 36 px balandlikda — WCAG 2.2 minimumi (24 px) dan katta, lekin 44 px emas (matn ichida joylashgani uchun).
 - “40 px dan kichik tugma”: ekran o‘quvchiga mo‘ljallangan yashirin `input.sr-only` lar (ko‘rinadigan belgi 26 px, WCAG 2.2 minimumi 24 px) va telefonda bir nechta ixcham ikkilamchi havolalar.
 - “Kesilgan matn” ro‘yxatidagi bannerlar va `sr-only` elementlar — bezak doirasi/ko‘rinmas matn tufayli o‘lchov signali; ko‘z bilan tekshirilganda matn kesilmagan.
 - Kontrast: baho yulduzlari 3.19:1 (matn emas, grafik belgi — me’yor 3:1; yonida raqam ham yoziladi); qadam raqamlari soyasi (`aria-hidden` bezak).

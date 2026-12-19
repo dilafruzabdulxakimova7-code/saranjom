@@ -10,7 +10,7 @@ const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${extra}`); };
 
 async function login(browser, email, width = 1280) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 600, hasTouch: width < 600 });
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 600, hasTouch: width < 600, serviceWorkers: process.env.BLOCK_SW ? 'block' : 'allow' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -42,9 +42,17 @@ const api = (page, url) => page.evaluate((u) => fetch(u).then((r) => r.json().th
   }
   check('found the booking customer', !!cu);
 
+  // sinov takrorlanuvchan bo'lishi uchun: oldingi ishga tushirishdan qolgan belgilar va suratlar tozalanadi
+  {
+    const cur = (await api(cl.page, `/api/bookings/${id}`)).booking;
+    for (const k of (cur.tasks || []).filter((x) => x.done)) await cl.page.evaluate(([u]) => fetch(u, { method: 'POST', headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }, body: JSON.stringify({ done: false }) }), [`/api/bookings/${id}/tasks/${encodeURIComponent(k.key)}`]);
+  }
+  for (const ph of (await api(cl.page, `/api/bookings/${id}`)).booking.photos || []) await cl.page.evaluate(([u]) => fetch(u, { method: 'DELETE', headers: { 'X-Requested-With': 'fetch' } }), [`/api/bookings/${id}/photos/${ph.id}`]);
+
   // ---- cleaner page
   await cl.page.goto(`${BASE}/#/cleaner/jobs/${id}`);
   await cl.page.waitForSelector('#live-card');
+  await cl.page.waitForTimeout(700);                                  // sahifa almashish animatsiyasi tugasin
   check('cleaner sees tracker and live checklist', (await cl.page.locator('#tracker .track li').count()) === 5 && (await cl.page.locator('#live-card input[type=checkbox]').count()) >= 5);
   if (job.status === 'accepted') {
     await cl.page.click('[data-act="job-start"]');
@@ -55,15 +63,24 @@ const api = (page, url) => page.evaluate((u) => fetch(u).then((r) => r.json().th
   const interactive = true;
   check('checkboxes are enabled while the job runs', interactive ? (await cl.page.locator('#live-card input:not([disabled])').count()) > 0 : true);
   const startRing = (await cl.page.locator('#live-card .ring b').textContent()).trim();
-  await cl.page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
-  const scrollable = await cl.page.evaluate(() => document.documentElement.scrollHeight - innerHeight > 120);
+  // Ro'yxat sahifaning o'rtasida, sticky sarlavhadan pastda turadigan qilib aylantiriladi; bosganda sahifa sakramasligi kerak
+  await cl.page.evaluate(() => { const top = document.getElementById('live-card').getBoundingClientRect().top + scrollY; window.scrollTo({ top: Math.max(0, top - 140), behavior: 'instant' }); });
+  const scrollable = await cl.page.evaluate(() => scrollY > 50);
+  const scrollBefore = await cl.page.evaluate(() => Math.round(scrollY));
   const total = +startRing.split('/')[1];
-  await cl.page.locator('#live-card .task').nth(0).click();
-  await cl.page.locator('#live-card .task').nth(1).click();
+  // Haqiqiy sichqoncha bosishi: Playwright'ning o'z "ko'rinishga aylantirish"i sahifani siljitmasligi uchun nuqtaga bosiladi
+  const press = async (n) => {
+    await cl.page.waitForFunction((k) => { const r = document.querySelectorAll('#live-card .task')[k].getBoundingClientRect(); return r.top > 70 && r.bottom < innerHeight; }, n);
+    const box = await cl.page.locator('#live-card .task').nth(n).boundingBox();
+    await cl.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await press(0);
+  await cl.page.waitForTimeout(350);
+  await press(1);
   await cl.page.waitForFunction((n) => document.querySelector('#live-card .ring b').textContent.trim().startsWith(String(n)), +startRing.split('/')[0] + 2 > total ? total : +startRing.split('/')[0] + 2).catch(() => {});
   const ringNow = (await cl.page.locator('#live-card .ring b').textContent()).trim();
   check('ticking updates progress in place', ringNow !== startRing, `${startRing} -> ${ringNow}`);
-  check('page did not jump to the top', !scrollable || (await cl.page.evaluate(() => window.scrollY)) > 50);
+  check('page did not jump to the top', !scrollable || Math.abs((await cl.page.evaluate(() => Math.round(scrollY))) - scrollBefore) <= 4, `${scrollBefore} -> ${await cl.page.evaluate(() => Math.round(scrollY))}`);
 
   // photos
   await cl.page.locator('input[data-kind="before"]').setInputFiles(before);
@@ -71,13 +88,15 @@ const api = (page, url) => page.evaluate((u) => fetch(u).then((r) => r.json().th
   await cl.page.locator('input[data-kind="after"]').setInputFiles(after);
   await cl.page.waitForSelector('#photos-card .compare');
   check('before and after photos uploaded, comparison slider built from them', (await cl.page.locator('#photos-card .thumb').count()) >= 2);
+  await cl.page.waitForFunction(() => [...document.querySelectorAll('#photos-card .thumb img')].every((i) => i.complete), null, { timeout: 8000 }).catch(() => {});
   const loaded = await cl.page.evaluate(() => [...document.querySelectorAll('#photos-card .thumb img')].every((i) => i.complete && i.naturalWidth > 0));
   check('thumbnails really load (authenticated image route)', loaded);
   await cl.page.screenshot({ path: path.join(OUT, 'cleaner_job_1280.png'), fullPage: true });
 
   // ---- customer page
   await cu.page.goto(`${BASE}/#/customer/bookings/${id}`);
-  await cu.page.waitForSelector('#live-card');
+  await cu.page.waitForFunction((i) => location.hash.endsWith(`/bookings/${i}`) && document.querySelector('#live-card') && !document.querySelector('.kpi'), id);
+  await cu.page.waitForTimeout(500);
   const custRing = (await cu.page.locator('#live-card .ring b').textContent()).trim();
   check('customer sees the same progress', custRing === ringNow, `${custRing}`);
   check('customer checklist is read-only', (await cu.page.locator('#live-card input:not([disabled])').count()) === 0);

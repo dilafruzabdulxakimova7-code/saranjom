@@ -121,3 +121,45 @@ def test_dashboard_lists_recent_activity_newest_first():
     assert [r["booking_id"] for r in recent[:3]] == ids[::-1]                     # eng yangisi birinchi
     assert {"type", "created_at", "booking_id", "service_name_uz", "service_name_ru", "service_name_en"} <= set(recent[0])
     assert d["totals"]["today"] >= 0 and "attention" in d
+
+
+# ---------------- Batafsil ro'yxatlar (diagramma/katak bosilganda) ----------------
+def jobs_of(fixed_db, **kw):
+    with database.get_db() as db:
+        return analytics.jobs(db, kw.pop("days", 7), TODAY, **kw)
+
+
+def test_detail_lists_match_the_numbers_they_explain(fixed):
+    assert sorted(j["id"] for j in jobs_of(fixed, kind="completed")) == [2, 3, 4]          # bajarilgan 3 ta (davrdagi)
+    assert [j["status"] for j in jobs_of(fixed, kind="cancelled")] == ["cancelled"]
+    assert len(jobs_of(fixed, kind="jobs")) == 4 and len(jobs_of(fixed, kind="staffed")) == 3 and len(jobs_of(fixed, kind="reviewed")) == 2
+    sat = date(2026, 12, 12).weekday()
+    assert [j["id"] for j in jobs_of(fixed, kind="slot", weekday=sat, hour=10)] == [2]       # talab xaritasidagi katak
+    assert [j["id"] for j in jobs_of(fixed, kind="day", date="2026-12-14")] == [3]           # diagramma ustuni
+    first = jobs_of(fixed, kind="completed")[0]
+    assert {"id", "status", "scheduled_at", "service_name_uz", "service_name_ru", "service_name_en", "customer", "cleaner", "price_total"} <= set(first)
+
+
+def test_detail_lists_reject_nonsense(fixed):
+    for bad in ({"kind": "hamma"}, {"kind": "slot"}, {"kind": "slot", "weekday": 9, "hour": 10}, {"kind": "day", "date": "kecha"}, {"days": 5}):
+        with pytest.raises(ValueError):
+            jobs_of(fixed, **bad)
+
+
+def test_detail_route_is_admin_only_and_validates():
+    assert TestClient(app).get("/api/admin/analytics/jobs?kind=completed").status_code == 401
+    customer, _ = make_user()
+    assert customer.get("/api/admin/analytics/jobs?kind=completed").status_code == 403
+    admin, _ = make_user("admin")
+    assert admin.get("/api/admin/analytics/jobs?kind=completed&days=30").status_code == 200
+    assert admin.get("/api/admin/analytics/jobs?kind=slot&days=30").status_code == 422
+
+
+def test_user_detail_carries_stats_for_the_drawer():
+    admin, _ = make_user("admin")
+    cleaner, cu = make_user("cleaner")
+    customer, user = make_user()
+    d = admin.get(f"/api/admin/users/{cu['id']}").json()["user"]
+    assert d["stats"]["completed"] == 0 and d["level"]["level"] == "new" and "last_seen" in d
+    d = admin.get(f"/api/admin/users/{user['id']}").json()["user"]
+    assert {"bookings", "completed", "spent"} <= set(d["stats"])

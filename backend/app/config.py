@@ -62,6 +62,9 @@ class Settings:
     BACKUP_EVERY_SEC: int = int(os.getenv("BACKUP_EVERY_SEC", "20"))
     USERS_SYNC_SEC: int = int(os.getenv("USERS_SYNC_SEC", "30"))
 
+    # O'zimizning proksi (Render, nginx...) soni. 0 — X-Forwarded-For'ga umuman ishonilmaydi (to'g'ridan-to'g'ri ulanish).
+    # N > 0 bo'lsa, IP sifatida sarlavhaning O'NGDAN N-yozuvi olinadi: uni mijoz soxtalashtira olmaydi.
+    TRUSTED_PROXY_HOPS: int = max(0, min(5, int(os.getenv("TRUSTED_PROXY_HOPS", "0") or 0)))
     MAX_IMAGE_MB: int = 8
     LOGIN_ATTEMPTS: int = 8
     LOGIN_WINDOW_SEC: int = 300

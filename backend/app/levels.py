@@ -22,9 +22,10 @@ def progress(completed: int, rating: float | None, reviews: int) -> dict:
     """Joriy daraja, keyingisi va unga qancha qolgani (foiz). Hammasi haqiqiy ko'rsatkichlardan."""
     level = level_for(completed, rating, reviews)
     have = {"completed": completed, "rating": rating, "reviews": reviews}
+    ladder = [{"level": "new", "completed": 0, "rating": 0.0, "reviews": 0}] + [{"level": k, "completed": j, "rating": a, "reviews": n} for k, j, a, n in STEPS]
     nxt = next((s for s in STEPS if ORDER.index(s[0]) == ORDER.index(level) + 1), None)
     if not nxt:
-        return {"level": level, "next": None, "needs": None, "have": have, "pct": 100}
+        return {"level": level, "next": None, "needs": None, "have": have, "pct": 100, "ladder": ladder}
     _, jobs, avg, count = nxt
     parts = [min(1, completed / jobs), min(1, reviews / count) if count else 1, min(1, (rating or 0) / avg) if avg else 1]
-    return {"level": level, "next": nxt[0], "needs": {"completed": jobs, "rating": avg, "reviews": count}, "have": have, "pct": int(sum(parts) / len(parts) * 100)}
+    return {"level": level, "next": nxt[0], "needs": {"completed": jobs, "rating": avg, "reviews": count}, "have": have, "pct": int(sum(parts) / len(parts) * 100), "ladder": ladder}

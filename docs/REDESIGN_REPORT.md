@@ -87,12 +87,27 @@ Ko‘rinish: haqiqiy (litsenziyali) fotosuratlar `<picture>` (AVIF/WebP) bilan, 
 ## 11-bosqich — QA, xavfsizlik, tezlik
 Batafsil: `docs/QA_FINAL_REPORT.md`, `docs/SECURITY_AUDIT.md`, `docs/KNOWN_ISSUES.md`. Statik fayllar uchun to‘g‘ri MIME va kesh sarlavhalari (test bilan), `modulepreload`, 16 ta rasm 480/960/1600 px da AVIF/WebP.
 
+## 12-bosqich — shisha (glass) dizayn, batafsil panellar, sozlamalar, chiqarishga tayyorlash (2026-12-19)
+Sabab: kabinetlar (admin, mijoz, tozalovchi) hali ham “sodda” ko‘rinardi; hisobotlar bosilmasdi; sozlamalar bitta formada edi; telefonda menyu oddiy edi.
+
+| Yo‘nalish | Nima qilindi |
+|---|---|
+| **Rasmli logotip** | Matn emas, belgi: gradiyentli yumaloq kvadrat ichida uy, uchqunlar va “S” egri chizig‘i (`icons/logo.svg`, `js/logo.js`). Ilova ikonkalari (180/192/512/maskable) va sharing rasmi (`img/og.jpg`, 1200×630) shundan chiqarilgan. Sarlavhada ustiga kelganda uchqunlar harakatlanadi. |
+| **Shisha dizayn** (`css/glass.css`) | Aurora fon, shaffof “shisha” kartalar (`backdrop-filter`), har rolga o‘z rangi (admin — indigo, mijoz — yashil, tozalovchi — moviy), suzuvchi yon panel, bosilgan bo‘lim uchun silliq “tabletka”, kartalarda sichqoncha ustiga kelganda yengil og‘ish va yorug‘lik (faqat `hover: hover` qurilmalarda; “harakatni kamaytirish” hurmat qilinadi). Ranglar faqat `styles.css` tokenlarida — `test_design.py` kontrast va token qoidasini tekshiradi. |
+| **Bo‘limlar orasida o‘tish** | View Transitions: sahifa almashganda yengil siljish/xira; qo‘llab-quvvatlamasa yoki tezlik pastligida oddiy almashadi. Ctrl+K paneli, buyurtma ustasi va barcha testlar bilan tekshirilgan. |
+| **Batafsil panellar** | `js/drawer.js` + `views-drawers.js`: har ko‘rsatkich (KPI), diagramma ustuni, issiqlik xaritasi katagi, voronka bosqichi, reyting qatori, odam nomi, to‘lov/audit/ariza/shikoyat/sharh qatori bosilsa — yon panel (telefonda pastdan chiqadigan oyna). Ichida ro‘yxat → buyurtma → “Orqaga”; fokus panelga o‘tadi, orqa sahifa o‘chiriladi (`inert`), Esc yopadi, klaviatura (Enter/Space) ishlaydi. Tozalovchi o‘z ish kartasini oldindan ko‘ra oladi, lekin mijozning narxi/komissiyasi unga **ko‘rinmaydi** (test). |
+| **Har bo‘limga xos imkoniyatlar** | Admin: tahlil (davr solishtirish, voronka, talab xaritasi, reyting jadvali), to‘lovlar jami + usul bo‘yicha va jadval qidiruvi, audit qidiruvi. Tozalovchi: daraja zinapoyasi, daromad tafsilot, reyting bo‘yicha sharhlar, jadvaldan oldindan ko‘rish. Mijoz: oylik xarajat ustunlari, bosilsa shu oy buyurtmalari. |
+| **Sozlamalar** | Admin: 10 kategoriya (Umumiy, Aloqa, Buyurtma qoidalari, Komissiya, Tozalovchilar, Bildirishnomalar, Kontent, Katalog, Tizim va xavfsizlik, Jurnal) + qidiruv, saqlanmagan o‘zgarish ogohlantirishi, “Standartga qaytarish”. **Hammasi serverda majburlanadi** (UI yashirgani yetarli emas). Foydalanuvchi: Profil, Xavfsizlik, Qurilmalar, Bildirishnomalar, Ko‘rinish, Ilova, Maxfiylik (ma’lumotni yuklab olish), tozalovchiga — Ish sozlamalari. Tuzilma xizmat platformalarida odatiy bo‘lgan bo‘limlarga (profil, xavfsizlik, qurilmalar, bildirishnomalar, ko‘rinish, maxfiylik/ma’lumot eksporti; adminda — umumiy, buyurtma qoidalari, komissiya, kontent, tizim holati, jurnal) tayanadi; konkret saytlar bilan **sayt-sayt solishtirish hujjatlashtirilmagan**. Loyihada yo‘q narsalarga tegishli sozlamalar (pul yechish, promo-kod, push, ikki bosqichli SMS) **qo‘shilmadi** — ular ishlamaydigan o‘chirgich bo‘lib qolardi (`KNOWN_ISSUES.md`). |
+| **Kirish sahifasi** | Demo tugmasi bosilsa email va parol **maydonlari to‘ldiriladi** (o‘zi kirmaydi), “Kirish” tugmasi e’tiborga olinadi. |
+| **Ilova va qurilmalar** | `#/app` sahifasi (yuklab olish yo‘riqnomasi), telefonda suzuvchi pastki menyu + to‘liq ekranli bo‘limlar oynasi, planshetda ikonkali panel. `PWA_REPORT.md`. |
+| **Chiqarishga tayyorlash** | Xavfsizlik: IP aniqlash (`TRUSTED_PROXY_HOPS`, `--no-proxy-headers`), muvaffaqiyatli kirish IP hisobini nollamaydi (O-07), eksportda komissiya sizishi yopildi (S-20), `robots.txt`/`sitemap.xml`/Open Graph. Toza virtual muhitda `pip install` + ishga tushish tekshirildi. Ro‘yxat: `RELEASE_CHECKLIST.md`. |
+
 ## Qaysi rol tayyor
 | Rol | Holat |
 |---|---|
 | Mijoz | Tayyor: ro‘yxat/kirish (parol, passkey, email kodi), buyurtma, jonli kuzatuv, chat, baho, chek, manzillar, profil/xavfsizlik |
 | Tozalovchi | Tayyor: ariza va hujjatlar, takliflar, ish sahifasi (ro‘yxat + suratlar), jadval, daromad, daraja, sharhlar |
 | Arizachi | Tayyor: bosqichma-bosqich ariza, hujjat yuklash, holat, rad etilsa qayta topshirish |
-| Admin | Tayyor: panel, tahlil, buyurtma/foydalanuvchi/ariza/katalog/shikoyat/sharh/to‘lov/jurnal, CSV hisobot, sozlamalar |
+| Admin | Tayyor: panel, tahlil, buyurtma/foydalanuvchi/ariza/katalog/shikoyat/sharh/to‘lov/jurnal, CSV hisobot, 10 kategoriyali sozlamalar |
 
 Yakuniy raqamlar `docs/QA_FINAL_REPORT.md` da.

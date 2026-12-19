@@ -57,7 +57,7 @@ def build(db, days: int, today: date) -> dict:
         rt = db.execute("SELECT AVG(rating), COUNT(*) FROM reviews WHERE cleaner_id = ? AND is_hidden = 0", (r["id"],)).fetchone()
         total = db.execute("SELECT COUNT(*) FROM bookings WHERE cleaner_id = ? AND status = 'completed'", (r["id"],)).fetchone()[0]
         rating = round(rt[0], 1) if rt[0] else None
-        top.append({"name": r["full_name"], "completed": r["completed"], "earned": r["earned"], "rating": rating, "reviews": rt[1], "level": level_for(total, rating, rt[1])})
+        top.append({"id": r["id"], "name": r["full_name"], "completed": r["completed"], "earned": r["earned"], "rating": rating, "reviews": rt[1], "level": level_for(total, rating, rt[1])})
 
     def grouped(col: str, ref: str) -> list[dict]:
         return rows(db.execute(f"""SELECT {col}_name_uz AS name_uz, {col}_name_ru AS name_ru, MAX({col}_name_en) AS name_en, COUNT(*) AS count, COALESCE(SUM(price_total), 0) AS total
@@ -78,3 +78,37 @@ def build(db, days: int, today: date) -> dict:
     return {"period": {"days": days, "start": start, "end": end}, "kpis": kpis, "trend": trend, "heatmap": heatmap, "funnel": funnel, "top_cleaners": top,
             "by_service": grouped("service", "service_id"), "by_area": grouped("area", "area_id"),
             "avg_accept_minutes": round(accept) if accept is not None else None, "repeat_rate": repeat}
+
+
+KINDS = ("jobs", "completed", "cancelled", "staffed", "reviewed", "slot", "day")
+
+
+def jobs(db, days: int, today: date, kind: str = "jobs", weekday: int | None = None, hour: int | None = None, date: str | None = None, limit: int = 100) -> list[dict]:
+    """Ko'rsatkich, diagramma ustuni yoki talab xaritasi katagi ortidagi buyurtmalar ro'yxati (hisoblangan raqam bilan bir xil shartlar)."""
+    if days not in PERIODS or kind not in KINDS:
+        raise ValueError("kind")
+    start, end = (today - timedelta(days=days - 1)).isoformat(), today.isoformat()
+    where, params = ["substr(b.scheduled_at, 1, 10) BETWEEN ? AND ?"], [start, end]
+    if kind == "completed":
+        where.append("b.status = 'completed'")
+    elif kind == "cancelled":
+        where.append("b.status = 'cancelled'")
+    elif kind == "staffed":
+        where.append("b.cleaner_id IS NOT NULL")
+    elif kind == "reviewed":
+        where.append("EXISTS (SELECT 1 FROM reviews r WHERE r.booking_id = b.id)")
+    elif kind == "slot":
+        if weekday is None or hour is None or not (0 <= weekday <= 6 and 0 <= hour <= 23):
+            raise ValueError("slot")
+        where += ["b.status <> 'cancelled'", "CAST(strftime('%w', substr(b.scheduled_at, 1, 10)) AS INTEGER) = ?", "CAST(substr(b.scheduled_at, 12, 2) AS INTEGER) = ?"]
+        params += [(weekday + 1) % 7, hour]
+    elif kind == "day":
+        try:
+            datetime.strptime(date or "", "%Y-%m-%d")
+        except ValueError:
+            raise ValueError("date")
+        where[0] = "substr(b.scheduled_at, 1, 10) = ?"
+        params = [date]
+    return rows(db.execute(f"""SELECT b.id, b.status, b.scheduled_at, b.service_name_uz, b.service_name_ru, b.service_name_en, b.area_name_uz, b.area_name_ru, b.area_name_en,
+        cu.full_name AS customer, cl.full_name AS cleaner, b.price_total FROM bookings b JOIN users cu ON cu.id = b.customer_id LEFT JOIN users cl ON cl.id = b.cleaner_id
+        WHERE {' AND '.join(where)} ORDER BY b.scheduled_at DESC, b.id DESC LIMIT ?""", (*params, limit)))

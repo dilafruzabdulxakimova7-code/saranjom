@@ -12,7 +12,7 @@ const ago = (stamp) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(stamp.replace(' ', 'T') + 'Z')) / 60000));
   return m < 1 ? t('hozirgina') : m < 60 ? t('{n} daqiqa oldin', { n: m }) : m < 1440 ? t('{n} soat oldin', { n: Math.round(m / 60) }) : t('{n} kun oldin', { n: Math.round(m / 1440) });
 };
-const stat = (ic, label, value, extra = '') => html`<div class="kpi2" data-reveal><div class="kpi2-top"><span class="ic-bub sm">${icon(ic, 18)}</span>${extra}</div><b>${value}</b><span>${label}</span></div>`;
+const stat = (ic, label, value, arg) => html`<button type="button" class="kpi2 drill" data-reveal data-drawer="kpi" data-arg="${arg}"><div class="kpi2-top"><span class="ic-bub sm">${icon(ic, 18)}</span></div><b>${value}</b><span>${label}</span></button>`;
 
 async function dashboard() {
   const d = await get('/api/admin/dashboard');
@@ -24,13 +24,13 @@ async function dashboard() {
     <div class="grid todo-grid">${todo.length ? todo.map(([n, ic, text, href, tone]) => html`<a class="todo ${tone}" data-reveal href="#${href}"><span class="ic-bub">${icon(ic, 22)}</span><b>${n}</b><span>${text}</span><span class="go">→</span></a>`)
       : html`<div class="todo ok" data-reveal><span class="ic-bub">${icon('check', 22)}</span><span>${t('Diqqat talab qiladigan ish yo\'q. Hammasi joyida')}</span></div>`}</div>
     <div class="grid kpis2">
-      ${stat('list', t('Bugungi buyurtmalar'), html`<span data-count="${tt.today}">${tt.today}</span>`)}${stat('clock', t('Tozalovchi kutayotgan'), html`<span data-count="${tt.pending}">${tt.pending}</span>`)}
-      ${stat('bolt', t('Jarayonda'), html`<span data-count="${tt.accepted + tt.in_progress}">${tt.accepted + tt.in_progress}</span>`)}${stat('check', t('Bajarilgan'), html`<span data-count="${tt.completed}">${tt.completed}</span>`)}
-      ${stat('cash', t('Aylanma'), money(tt.revenue))}${stat('tag', t('Komissiya'), money(tt.commission))}
-      ${stat('user', t('Mijozlar'), html`<span data-count="${tt.customers}">${tt.customers}</span>`)}${stat('users', t('Tozalovchilar'), html`<span data-count="${tt.cleaners}">${tt.cleaners}</span>`)}</div>
-    <div class="grid two-col"><div class="card" data-reveal><h3>${t('Oxirgi 14 kun (buyurtmalar)')}</h3><div class="chart">${d.daily.map((x) => html`<div class="col" title="${x.key}: ${x.count}"><span>${x.count || ''}</span><i class="${x.count ? '' : 'zero'}" style="height:${Math.round((x.count / max) * 100)}%"></i><small>${x.key.slice(8)}</small></div>`)}</div>
+      ${stat('list', t('Bugungi buyurtmalar'), html`<span data-count="${tt.today}">${tt.today}</span>`, 'today')}${stat('clock', t('Tozalovchi kutayotgan'), html`<span data-count="${tt.pending}">${tt.pending}</span>`, 'pending')}
+      ${stat('bolt', t('Jarayonda'), html`<span data-count="${tt.accepted + tt.in_progress}">${tt.accepted + tt.in_progress}</span>`, 'active')}${stat('check', t('Bajarilgan'), html`<span data-count="${tt.completed}">${tt.completed}</span>`, 'completed')}
+      ${stat('cash', t('Aylanma'), money(tt.revenue), 'revenue')}${stat('tag', t('Komissiya'), money(tt.commission), 'commission')}
+      ${stat('user', t('Mijozlar'), html`<span data-count="${tt.customers}">${tt.customers}</span>`, 'customers')}${stat('users', t('Tozalovchilar'), html`<span data-count="${tt.cleaners}">${tt.cleaners}</span>`, 'cleaners')}</div>
+    <div class="grid two-col"><div class="card" data-reveal><h3>${t('Oxirgi 14 kun (buyurtmalar)')}</h3><div class="chart">${d.daily.map((x) => html`<div class="col" title="${x.key}: ${x.count}" data-drawer="day" data-arg="${x.key}" role="button" tabindex="0"><span>${x.count || ''}</span><i class="${x.count ? '' : 'zero'}" style="height:${Math.round((x.count / max) * 100)}%"></i><small>${x.key.slice(8)}</small></div>`)}</div>
         <p class="muted">${t("O'rtacha baho")}: ${d.rating.avg ? d.rating.avg + ' ★' : '—'} (${d.rating.n})</p></div>
-      <div class="card" data-reveal><h3>${t('So\'nggi voqealar')}</h3>${d.recent.length ? html`<ul class="feed">${d.recent.map((e) => html`<li><a href="#/admin/bookings/${e.booking_id}"><span class="ic-bub sm">${icon(EV_ICON[e.type] || 'list', 16)}</span><span class="grow"><b>${t(EVENTS[e.type] || e.type)}</b><small>№${e.booking_id} · ${loc(e, 'service_name')}</small></span><small class="when">${ago(e.created_at)}</small></a></li>`)}</ul>` : html`<p class="muted">${t("Ma'lumot yo'q")}</p>`}</div></div>
+      <div class="card" data-reveal><h3>${t('So\'nggi voqealar')}</h3>${d.recent.length ? html`<ul class="feed">${d.recent.map((e) => html`<li><a href="#/admin/bookings/${e.booking_id}" data-drawer="booking" data-arg="${e.booking_id}"><span class="ic-bub sm">${icon(EV_ICON[e.type] || 'list', 16)}</span><span class="grow"><b>${t(EVENTS[e.type] || e.type)}</b><small>№${e.booking_id} · ${loc(e, 'service_name')}</small></span><small class="when">${ago(e.created_at)}</small></a></li>`)}</ul>` : html`<p class="muted">${t("Ma'lumot yo'q")}</p>`}</div></div>
     <div class="grid two-col"><div class="card" data-reveal><h3>${t('Xizmatlar bo\'yicha')}</h3>${d.by_service.map((x) => html`<div class="row between"><span>${loc(x)}</span><b>${x.count}</b></div>${bar(x.count, d.by_service[0]?.count)}`)}</div>
     <div class="card" data-reveal><h3>${t('Tumanlar bo\'yicha')}</h3>${d.by_area.map((x) => html`<div class="row between"><span>${loc(x)}</span><b>${x.count}</b></div>${bar(x.count, d.by_area[0]?.count)}`)}</div></div>
     <div class="card" data-reveal><h3>${t('Hisobotni yuklab olish')}</h3><p class="muted">${t("Buyurtmalar jadvali (CSV, Excel'da ochiladi). Sana tanlanmasa hammasi olinadi.")}</p>
@@ -85,7 +85,7 @@ async function users({ query }) {
     <div class="row gap wrap filters"><div class="tabs">${['', 'customer', 'cleaner', 'admin'].map((s) => html`<a class="${s === role ? 'on' : ''}" href="#/admin/users${s ? '?role=' + s : ''}">${s ? t({ customer: 'Mijozlar', cleaner: 'Tozalovchilar', admin: 'Adminlar' }[s]) : t('Hammasi')}</a>`)}</div>
     <form data-form="usr-search" class="row gap"><input name="q" value="${q}" placeholder="${t('Ism, email, telefon')}" aria-label="${t('Ism, email, telefon')}"><button class="btn ghost sm">${t('Qidirish')}</button></form></div>
     <div class="table-wrap"><table class="tbl"><thead><tr><th>${t('Ism')}</th><th>Email</th><th>${t('Rol')}</th><th>${t('Buyurtmalar')}</th><th></th></tr></thead><tbody>
-    ${r.items.map((u) => html`<tr class="${u.is_active ? '' : 'off'}"><td>${u.full_name}${u.is_demo ? html` <span class="badge">demo</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">${t('bloklangan')}</span>`}</td><td>${u.email}<br><small>${u.phone || ''}</small></td><td>${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Admin' }[u.role])}</td><td>${u.bookings}</td>
+    ${r.items.map((u) => html`<tr class="${u.is_active ? '' : 'off'}"><td><button type="button" class="link-btn" data-drawer="user" data-arg="${u.id}">${u.full_name}</button>${u.is_demo ? html` <span class="badge">demo</span>` : ''}${u.is_active ? '' : html` <span class="badge bad">${t('bloklangan')}</span>`}</td><td>${u.email}<br><small>${u.phone || ''}</small></td><td>${t({ customer: 'Mijoz', cleaner: 'Tozalovchi', admin: 'Admin' }[u.role])}</td><td>${u.bookings}</td>
       <td class="right">${u.id === state.user.id ? '' : html`<button class="btn ghost sm" data-act="usr-block" data-id="${u.id}" data-block="${u.is_active ? 1 : 0}">${u.is_active ? t('Bloklash') : t('Blokdan chiqarish')}</button> <button class="btn ghost sm" data-act="usr-role" data-id="${u.id}" data-role="${u.role}">${t('Rol')}</button>`}</td></tr>`)}</tbody></table></div>` };
 }
 forms['usr-search'] = (form) => go(`/admin/users?q=${encodeURIComponent(form.elements.q.value.trim())}`);
@@ -104,7 +104,7 @@ async function cleaners({ query }) {
   const [r, cat] = await Promise.all([get(`/api/admin/cleaners${status ? '?status=' + status : ''}`), loadCatalog()]);
   const areaName = (id) => loc(cat.areas.find((a) => a.id === id) || {});
   return { title: t('Tozalovchilar'), html: html`<h1>${t('Tozalovchilar va arizalar')}</h1><div class="tabs">${['', 'pending', 'approved', 'rejected'].map((s) => html`<a class="${s === status ? 'on' : ''}" href="#/admin/cleaners${s ? '?status=' + s : ''}">${t({ '': 'Hammasi', pending: 'Arizalar', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' }[s])}</a>`)}</div>
-    ${r.items.length ? r.items.map((c) => html`<div class="card"><div class="row between wrap"><div><b>${c.full_name}</b> <span class="badge ${c.status === 'approved' ? 'ok' : c.status === 'rejected' ? 'bad' : 'warn'}">${t({ pending: 'Ariza', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' }[c.status])}</span>
+    ${r.items.length ? r.items.map((c) => html`<div class="card"><div class="row between wrap"><div><button type="button" class="link-btn" data-drawer="user" data-arg="${c.id}">${c.full_name}</button> <span class="badge ${c.status === 'approved' ? 'ok' : c.status === 'rejected' ? 'bad' : 'warn'}">${t({ pending: 'Ariza', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' }[c.status])}</span>
       <small>${c.email} · ${c.phone || ''}</small><small>${t('Tajriba')}: ${c.experience_years} ${t('yil')} · ${c.completed} ${t('ish')}${c.rating ? ` · ${c.rating}★` : ''} · ${t('Topgan')}: ${money(c.earned)}</small>
       <small>${c.areas.length ? c.areas.map(areaName).join(', ') : t('Hududlar tanlanmagan')}</small>${c.bio ? html`<p>${c.bio}</p>` : ''}${c.reject_reason ? html`<small class="muted">${t('Sabab')}: ${c.reject_reason}</small>` : ''}
       ${c.documents.length ? html`<div class="chips">${c.documents.map((d) => html`<a class="chip" href="/api/documents/${d.id}" target="_blank" rel="noopener">📄 ${t(DOC_LABELS[d.kind])}</a>`)}</div>` : html`<small>${t('Hujjat yuklanmagan')}</small>`}</div>
@@ -146,34 +146,13 @@ forms.cat = async (form) => {
   await loadCatalog(true); closeModal(); toast(t('Saqlandi')); refresh();
 };
 
-async function settings() {
-  const s = await get('/api/admin/settings');
-  const f = (n, label, type = 'number', extra = '') => html`<label class="field"><span>${t(label)}</span><input name="${n}" type="${type}" value="${s[n]}" ${extra} required></label>`;
-  return { title: t('Sozlamalar'), html: html`<h1>${t('Sozlamalar')}</h1><form data-form="settings" class="card form">
-    <h3>${t('Komissiya va qoidalar')}</h3>${f('commission_percent', 'Komissiya (%)', 'number', 'step="0.5" min="0" max="50"')}<p class="hint">${t("Faqat yangi buyurtmalarga qo'llanadi: eski buyurtmalarda komissiya o'zgarmaydi.")}</p>
-    <div class="two">${f('min_lead_hours', 'Eng kam oldindan (soat)')}${f('max_days_ahead', 'Eng ko\'p oldindan (kun)')}</div><div class="two">${f('work_start', 'Ish boshlanishi (soat)')}${f('work_end', 'Ish tugashi (soat)')}</div>${f('free_cancel_hours', 'Bepul bekor qilish (soat)')}
-    <h3>${t('Aloqa')}</h3>${f('phone', 'Telefon', 'text')}${f('email', 'Email', 'email')}<label class="field"><span>Telegram (${t('foydalanuvchi nomi')})</span><input name="telegram" value="${s.telegram}"></label>
-    <p class="form-err" hidden></p><button class="btn" type="submit">${t('Saqlash')}</button></form>` };
-}
-forms.settings = async (form) => {
-  const d = formData(form);
-  for (const k of ['commission_percent', 'min_lead_hours', 'max_days_ahead', 'work_start', 'work_end', 'free_cancel_hours']) d[k] = +d[k];
-  await put('/api/admin/settings', d); await loadCatalog(true); toast(t('Saqlandi'));
-};
-
-async function reviews() {
-  const r = await get('/api/admin/reviews');
-  return { title: t('Sharhlar'), html: html`<h1>${t('Sharhlar')}</h1>${r.items.length ? r.items.map((x) => html`<div class="card ${x.is_hidden ? 'off' : ''}"><div class="row between wrap"><div><div class="stars">${stars(x.rating)}</div><b>${x.customer}</b> → ${x.cleaner} <small>№${x.booking_id}</small><p>${x.comment || ''}</p></div>
-    <div class="row gap"><button class="btn ghost sm" data-act="rv" data-id="${x.id}" data-k="hidden" data-v="${x.is_hidden ? 0 : 1}">${x.is_hidden ? t("Ko'rsatish") : t('Yashirish')}</button>
-    ${x.publish_ok ? html`<button class="btn ${x.is_featured ? '' : 'ghost'} sm" data-act="rv" data-id="${x.id}" data-k="featured" data-v="${x.is_featured ? 0 : 1}">★ ${t('Bosh sahifada')}</button>` : ''}</div></div></div>`) : empty(t("Sharhlar yo'q"))}` };
-}
 act.rv = async (el) => { await post(`/api/admin/reviews/${el.dataset.id}`, { [el.dataset.k]: el.dataset.v === '1' }); refresh(); };
 
 async function complaints({ query }) {
   const status = query.get('status') || '';
   const r = await get(`/api/admin/complaints${status ? '?status=' + status : ''}`);
   return { title: t('Shikoyatlar'), html: html`<h1>${t('Shikoyatlar')}</h1><div class="tabs">${['', 'open', 'in_review', 'resolved', 'rejected'].map((s) => html`<a class="${s === status ? 'on' : ''}" href="#/admin/complaints${s ? '?status=' + s : ''}">${t({ '': 'Hammasi', open: 'Ochiq', in_review: "Ko'rilmoqda", resolved: 'Hal qilingan', rejected: 'Rad etilgan' }[s])}</a>`)}</div>
-    ${r.items.length ? r.items.map((c) => html`<div class="card"><div class="row between wrap"><div><b>${c.author}</b> → ${c.against || '—'} <a href="#/admin/bookings/${c.booking_id}">№${c.booking_id}</a> <span class="badge">${t({ open: 'Ochiq', in_review: "Ko'rilmoqda", resolved: 'Hal qilingan', rejected: 'Rad etilgan' }[c.status])}</span><p>${c.reason}</p>${c.resolution ? html`<small class="muted">${t('Qaror')}: ${c.resolution}</small>` : ''}<small>${fmtStamp(c.created_at)}</small></div>
+    ${r.items.length ? r.items.map((c) => html`<div class="card"><div class="row between wrap"><div><b>${c.author}</b> → ${c.against || '—'} <button type="button" class="link-btn" data-drawer="booking" data-arg="${c.booking_id}">№${c.booking_id}</button> <span class="badge">${t({ open: 'Ochiq', in_review: "Ko'rilmoqda", resolved: 'Hal qilingan', rejected: 'Rad etilgan' }[c.status])}</span><p>${c.reason}</p>${c.resolution ? html`<small class="muted">${t('Qaror')}: ${c.resolution}</small>` : ''}<small>${fmtStamp(c.created_at)}</small></div>
       <button class="btn ghost sm" data-act="cmp-open" data-id="${c.id}">${t('Ko\'rib chiqish')}</button></div></div>`) : empty(t("Shikoyatlar yo'q"))}` };
 }
 act['cmp-open'] = (el) => modal(html`<form data-form="cmp" data-id="${el.dataset.id}" class="form"><h3>${t('Shikoyatni hal qilish')}</h3>
@@ -184,13 +163,24 @@ forms.cmp = async (form) => { const d = formData(form); await post(`/api/admin/c
 
 async function payments() {
   const r = await get('/api/admin/payments');
-  return { title: t("To'lovlar"), html: html`<h1>${t("To'lovlar")}</h1><div class="table-wrap"><table class="tbl"><thead><tr><th>№</th><th>${t('Mijoz')}</th><th>${t('Usul')}</th><th>${t('Summa')}</th><th>${t('Holat')}</th><th>${t('Vaqt')}</th></tr></thead><tbody>
-    ${r.items.map((p) => html`<tr><td><a href="#/admin/bookings/${p.booking_id}">${p.booking_id}</a></td><td>${p.customer}</td><td>${t(PAY[p.provider] || p.provider)}</td><td>${money(p.amount)}</td><td>${t({ paid: "To'langan", refunded: 'Qaytarilgan' }[p.status] || p.status)}</td><td>${fmtStamp(p.created_at)}</td></tr>`)}</tbody></table></div>` };
+  const sum = (st) => r.items.filter((p) => p.status === st).reduce((a, p) => a + p.amount, 0), cnt = (st) => r.items.filter((p) => p.status === st).length;
+  const byMethod = Object.entries(r.items.filter((p) => p.status === 'paid').reduce((m, p) => ({ ...m, [p.provider]: (m[p.provider] || 0) + p.amount }), {}));
+  return { title: t("To'lovlar"), html: html`<h1>${t("To'lovlar")}</h1>
+    <div class="dr-stats sumbar"><div class="dr-stat"><b>${money(sum('paid'))}</b><span>${t("To'langan")} · ${cnt('paid')}</span></div><div class="dr-stat"><b>${money(sum('refunded'))}</b><span>${t('Qaytarilgan')} · ${cnt('refunded')}</span></div>
+      ${byMethod.map(([k, v]) => html`<div class="dr-stat"><b>${money(v)}</b><span>${t(PAY[k] || k)}</span></div>`)}</div>
+    <label class="tbl-filter">${icon('search', 18)}<input type="search" data-input="tbl-filter" data-target="pay-tbl" placeholder="${t('Jadvaldan qidirish...')}" aria-label="${t('Jadvaldan qidirish...')}"></label>
+    <div class="table-wrap"><table class="tbl" id="pay-tbl"><thead><tr><th>№</th><th>${t('Mijoz')}</th><th>${t('Usul')}</th><th>${t('Summa')}</th><th>${t('Holat')}</th><th>${t('Vaqt')}</th></tr></thead><tbody>
+    ${r.items.map((p) => html`<tr class="drill-row" tabindex="0" role="button" data-drawer="booking" data-arg="${p.booking_id}"><td>${p.booking_id}</td><td>${p.customer}</td><td>${t(PAY[p.provider] || p.provider)}</td><td>${money(p.amount)}</td><td>${t({ paid: "To'langan", refunded: 'Qaytarilgan' }[p.status] || p.status)}</td><td>${fmtStamp(p.created_at)}</td></tr>`)}</tbody></table></div>` };
 }
+/** Jadval qatorlarini matn bo'yicha tez saralash (server so'rovisiz). */
+inputs['tbl-filter'] = (el) => {
+  const q = el.value.trim().toLowerCase();
+  document.querySelectorAll(`#${el.dataset.target} tbody tr`).forEach((tr) => { tr.hidden = !!q && !tr.textContent.toLowerCase().includes(q); });
+};
 async function audit() {
   const r = await get('/api/admin/audit');
-  return { title: 'Audit', html: html`<h1>${t('Audit jurnali')}</h1><div class="table-wrap"><table class="tbl"><thead><tr><th>${t('Vaqt')}</th><th>${t('Kim')}</th><th>${t('Amal')}</th><th>${t('Obyekt')}</th></tr></thead><tbody>
-    ${r.items.map((a) => html`<tr><td>${fmtStamp(a.created_at)}</td><td>${a.actor || '—'}</td><td>${a.action}</td><td>${a.target_type || ''} ${a.target_id ?? ''}</td></tr>`)}</tbody></table></div>` };
+  return { title: 'Audit', html: html`<h1>${t('Audit jurnali')}</h1><label class="tbl-filter">${icon('search', 18)}<input type="search" data-input="tbl-filter" data-target="audit-tbl" placeholder="${t('Jadvaldan qidirish...')}" aria-label="${t('Jadvaldan qidirish...')}"></label><div class="table-wrap"><table class="tbl" id="audit-tbl"><thead><tr><th>${t('Vaqt')}</th><th>${t('Kim')}</th><th>${t('Amal')}</th><th>${t('Obyekt')}</th></tr></thead><tbody>
+    ${r.items.map((a) => html`<tr><td>${fmtStamp(a.created_at)}</td><td>${a.actor || '—'}</td><td>${a.action}</td><td>${['booking', 'user'].includes(a.target_type) && a.target_id ? html`<button type="button" class="link-btn" data-drawer="${a.target_type}" data-arg="${a.target_id}">${a.target_type} ${a.target_id}</button>` : html`${a.target_type || ''} ${a.target_id ?? ''}`}</td></tr>`)}</tbody></table></div>` };
 }
 async function messages() {
   const r = await get('/api/admin/messages');
@@ -199,9 +189,16 @@ async function messages() {
 }
 act['msg-done'] = async (el) => { await post(`/api/admin/messages/${el.dataset.id}/handle`); refresh(); };
 
+async function reviews() {
+  const r = await get('/api/admin/reviews');
+  return { title: t('Sharhlar'), html: html`<h1>${t('Sharhlar')}</h1>${r.items.length ? r.items.map((x) => html`<div class="card ${x.is_hidden ? 'off' : ''}"><div class="row between wrap"><div><div class="stars">${stars(x.rating)}</div><b>${x.customer}</b> → ${x.cleaner} <button type="button" class="link-btn" data-drawer="booking" data-arg="${x.booking_id}">№${x.booking_id}</button><p>${x.comment || ''}</p></div>
+    <div class="row gap"><button class="btn ghost sm" data-act="rv" data-id="${x.id}" data-k="hidden" data-v="${x.is_hidden ? 0 : 1}">${x.is_hidden ? t("Ko'rsatish") : t('Yashirish')}</button>
+    ${x.publish_ok ? html`<button class="btn ${x.is_featured ? '' : 'ghost'} sm" data-act="rv" data-id="${x.id}" data-k="featured" data-v="${x.is_featured ? 0 : 1}">★ ${t('Bosh sahifada')}</button>` : ''}</div></div></div>`) : empty(t("Sharhlar yo'q"))}` };
+}
+
 export const adminRoutes = [
   { path: '/admin', roles: R, render: dashboard }, { path: '/admin/bookings', roles: R, render: bookings }, { path: '/admin/bookings/:id', roles: R, render: bookingDetail },
   { path: '/admin/users', roles: R, render: users }, { path: '/admin/cleaners', roles: R, render: cleaners }, { path: '/admin/catalog', roles: R, render: catalog },
-  { path: '/admin/settings', roles: R, render: settings }, { path: '/admin/reviews', roles: R, render: reviews }, { path: '/admin/complaints', roles: R, render: complaints },
+  { path: '/admin/reviews', roles: R, render: reviews }, { path: '/admin/complaints', roles: R, render: complaints },
   { path: '/admin/payments', roles: R, render: payments }, { path: '/admin/audit', roles: R, render: audit }, { path: '/admin/messages', roles: R, render: messages },
 ];

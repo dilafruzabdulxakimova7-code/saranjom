@@ -2,6 +2,7 @@
 import logging
 import mimetypes
 import os
+import re
 from contextlib import asynccontextmanager
 
 from starlette.applications import Starlette
@@ -9,7 +10,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, RedirectResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -101,9 +102,48 @@ class SecurityMiddleware:
             await JSONResponse({"detail": tr("So'rov hajmi juda katta")}, status_code=413)(scope, receive, send)
 
 
+_HOST_OK = re.compile(r"^[A-Za-z0-9.\-]+(:\d{1,5})?$")
+
+
+def origin(request: Request) -> str:
+    """Saytning asl manzili (og:image, canonical, sitemap uchun). PUBLIC_URL berilgan bo'lsa — o'sha; aks holda so'rov manzili
+    (faqat oddiy host nomi bo'lsa: sarlavhadan o'zboshimchalik matn sahifaga kirib qolmasin)."""
+    base = settings.PUBLIC_URL.strip().rstrip("/")
+    if base.startswith(("http://", "https://")):
+        return base
+    host = request.headers.get("host", "")
+    return f"{request.url.scheme}://{host}" if _HOST_OK.match(host) else "http://localhost"
+
+
+_index_cache: dict = {}
+
+
+def index_page(request: Request, status_code: int = 200) -> Response:
+    """index.html: og:image va canonical absolyut bo'lishi uchun `__ORIGIN__` haqiqiy manzilga almashtiriladi."""
+    path = settings.STATIC_DIR / "index.html"
+    mtime = path.stat().st_mtime
+    if _index_cache.get("mtime") != mtime:
+        _index_cache.update(mtime=mtime, text=path.read_text(encoding="utf-8"))
+    return HTMLResponse(_index_cache["text"].replace("__ORIGIN__", origin(request)), status_code=status_code, headers={"Cache-Control": "no-cache"})
+
+
+async def home(request: Request):
+    return index_page(request)
+
+
+async def robots(request: Request):
+    return PlainTextResponse(f"User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: {origin(request)}/sitemap.xml\n")
+
+
+async def sitemap(request: Request):
+    # Ilova bitta sahifali (hash marshrutlar), shuning uchun qidiruvga faqat bosh sahifa beriladi.
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{origin(request)}/</loc></url></urlset>\n'
+    return Response(xml, media_type="application/xml")
+
+
 async def http_error(request: Request, exc: HTTPException):
     if not request.url.path.startswith("/api/") and exc.status_code == 404:
-        return FileResponse(settings.STATIC_DIR / "index.html", status_code=200)   # SPA: noma'lum yo'l bosh sahifaga
+        return index_page(request)                                           # SPA: noma'lum yo'l bosh sahifaga
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
@@ -210,6 +250,7 @@ async def lifespan(app):
 def create_app() -> Starlette:
     routes = [
         Route("/api/health", health),
+        Route("/", home), Route("/index.html", home), Route("/robots.txt", robots), Route("/sitemap.xml", sitemap),
         *auth.routes, *public.routes, *bookings.routes, *documents.routes, *passkeys.routes, *progress.routes, *account.routes, *admin.routes,
         Route("/api/{rest:path}", api_not_found, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]),
         *(Route(path, language_address) for code in SUPPORTED for path in (f"/{code}", f"/{code}/{{rest:path}}")),

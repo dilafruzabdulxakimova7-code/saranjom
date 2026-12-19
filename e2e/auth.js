@@ -103,8 +103,9 @@ const code = async (s) => ((await s.page.locator('.info-box, #reset-note').filte
   const me = await page.evaluate(() => fetch('/api/auth/me').then((r) => r.json()));
   check('new account is email verified', me.user.email === second && me.user.email_verified === true);
 
-  await go(s, '/account');
+  await go(s, '/account?s=devices');
   check('session list names the device', /Chrome/.test(await page.locator('.sess').first().evaluate((el) => el.closest('.card').textContent)) || /Shu qurilma/.test(await page.locator('#main').textContent()));
+  await go(s, '/account?s=security');
   const form = page.locator('form[data-form="password"]');
   await form.locator('input[name="current"]').fill('Uzun-Parol-77');
   await form.locator('input[name="new"]').fill('Yangi-Parol-88');

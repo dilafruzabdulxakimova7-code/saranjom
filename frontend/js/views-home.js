@@ -1,6 +1,6 @@
 // Bosh sahifa: jonli narx kalkulyatori, xizmatlar, oldin/keyin, FAQ.
 import { act, inputs } from './bus.js';
-import { debounce, esc, fmtMin, fmtNum, get, html, icon, loadCatalog, loc, money, post, state, stars, t } from './core.js';
+import { debounce, esc, fmtMin, fmtNum, get, html, icon, lang, loadCatalog, loc, money, post, state, stars, t } from './core.js';
 import { compare, levelBadge, photo } from './ui.js';
 
 const SERVICE_PHOTO = { standard: 'service-standard', deep: 'service-deep', 'after-renovation': 'service-renovation', 'move-in-out': 'service-move', office: 'service-office' };
@@ -84,7 +84,7 @@ export async function home() {
         <ul class="ticks"><li>${t("Narx oldindan ko'rinadi")}</li><li>${t("Tozalovchi ma'lumotlari tekshiriladi")}</li><li>${t('Har bir buyurtmada tozalovchi bilan chat bor')}</li></ul>
       </div>
       <div class="hero2-visual">
-        <div class="hero2-photo">${photo('hero-team', t("Ikki xodim yorug' oshxonani tozalamoqda"), { sizes: '(min-width: 900px) 46vw, 100vw', eager: true })}</div>
+        <div class="hero2-photo" data-tilt="4">${photo('hero-team', t("Ikki xodim yorug' oshxonani tozalamoqda"), { sizes: '(min-width: 900px) 46vw, 100vw', eager: true })}</div>
         <div class="float-card a" aria-hidden="true"><b>${t('Tozalash jarayoni')}</b>
           <ul class="mini-check"><li class="done">${icon('check', 14)} ${t('Oshxona')}</li><li class="done">${icon('check', 14)} ${t('Hammom')}</li><li class="doing"><span class="dot"></span> ${t('Polni yuvish')}</li></ul>
           <span class="bar"><i></i></span></div>
@@ -102,8 +102,8 @@ export async function home() {
     </section>
 
     <section><div class="sec-head"><h2>${t('Xizmatlar')}</h2><a href="#/services">${t('Hammasi')} →</a></div>
-      <div class="grid svc-grid">${c.services.map((s) => html`<a class="svc2" data-reveal href="#/order?service=${s.id}">
-        <div class="svc2-img">${photo(servicePhoto(s), '', { sizes: '(min-width: 1100px) 22vw, (min-width: 700px) 45vw, 92vw' })}<span class="svc2-ic">${icon('clock', 14)} ${fmtMin(s.base_minutes + s.minutes_per_room + s.minutes_per_bathroom)}</span></div>
+      <div class="grid svc-grid">${c.services.map((s) => html`<a class="svc2" data-reveal data-tilt="6" href="#/order?service=${s.id}">
+        <div class="svc2-img">${photo(servicePhoto(s), '', { sizes: '(min-width: 1100px) 22vw, (min-width: 700px) 45vw, 92vw' })}<span class="svc2-ic">${icon('clock', 14)} ${fmtMin(s.base_minutes + s.minutes_per_room + s.minutes_per_bathroom)}</span><span class="svc2-cta">${t('Buyurtma berish')} <span>→</span></span></div>
         <div class="svc2-body"><h3>${loc(s)}</h3><p>${loc(s, 'desc')}</p>
           <div class="svc2-foot"><span class="price">${t('{price}dan', { price: money(s.base_price + s.price_per_room + s.price_per_bathroom) })}</span><span class="go">${icon('back', 18)}</span></div></div></a>`)}</div></section>
 
@@ -126,7 +126,7 @@ export async function home() {
       <div class="grid feat-grid">${[['tag', t('Aniq narx'), t("Narx buyurtmadan oldin ko'rinadi va keyin o'zgarmaydi")], ['shield', t('Tekshirilgan tozalovchilar'), t("Hujjatlar va fotosurat administrator tomonidan ko'rib chiqiladi")],
         ['chat', t('Chat'), t("Har bir buyurtmada tozalovchi bilan to'g'ridan-to'g'ri yozishasiz")], ['camera', t('Foto-hisobot'), t("Ishdan oldin va keyin suratlar, jonli tozalash ro'yxati")],
         ['key', t('Xavfsiz kirish'), t("Parol yoki barmoq izi/yuz (passkey) bilan kirish")], ['globe', t('Uch tilda'), t("O'zbek, rus va ingliz tillari")]]
-        .map(([ic, h, p]) => html`<div class="feat" data-reveal><span class="ic-bub">${icon(ic, 22)}</span><h3>${h}</h3><p>${p}</p></div>`)}</div></section>
+        .map(([ic, h, p]) => html`<div class="feat" data-reveal data-tilt="5"><span class="ic-bub">${icon(ic, 22)}</span><h3>${h}</h3><p>${p}</p></div>`)}</div></section>
 
     ${cleaners.items.length ? html`<section><h2>${t('Bizning tozalovchilar')}</h2><div class="grid cards">${cleaners.items.map((p) => html`<div class="card pro" data-reveal><div class="pro-top"><div class="avatar big">${p.name[0]}</div><div><h3>${p.name}</h3>${levelBadge(p.level)}</div></div>
       <p class="muted">${t('Tajriba')}: ${p.experience_years} ${t('yil')} · ${p.completed} ${t('ish')}</p>${p.rating ? html`<p><span class="stars">${stars(p.rating)}</span> <b>${p.rating}</b> <small class="inl">(${p.rating_count})</small></p>` : ''}${p.bio ? html`<p class="bio">${p.bio}</p>` : ''}</div>`)}</div></section>` : ''}
@@ -146,7 +146,10 @@ export async function home() {
     <section id="contact" class="contact">
       <div><h2>${t('Aloqa')}</h2><p>${t('Savolingiz bormi? Yozing — tez javob beramiz.')}</p>
         <ul class="contact-list"><li>${icon('phone', 20)}<a href="tel:${esc(ct.phone.replace(/\s/g, ''))}">${ct.phone}</a></li><li>${icon('mail', 20)}<a href="mailto:${esc(ct.email)}">${ct.email}</a></li>
-          ${ct.telegram ? html`<li>${icon('chat', 20)}<a href="https://t.me/${esc(ct.telegram)}" target="_blank" rel="noopener">@${ct.telegram}</a></li>` : ''}</ul></div>
+          ${ct.telegram ? html`<li>${icon('chat', 20)}<a href="https://t.me/${esc(ct.telegram)}" target="_blank" rel="noopener">@${ct.telegram}</a></li>` : ''}
+          ${ct.instagram ? html`<li>${icon('camera', 20)}<a href="https://instagram.com/${esc(ct.instagram)}" target="_blank" rel="noopener">@${ct.instagram}</a></li>` : ''}
+          ${ct[`address_${lang}`] || ct.address_uz ? html`<li>${icon('pin', 20)}<span>${ct[`address_${lang}`] || ct.address_uz}</span></li>` : ''}
+          ${ct[`hours_${lang}`] || ct.hours_uz ? html`<li>${icon('clock', 20)}<span>${ct[`hours_${lang}`] || ct.hours_uz}</span></li>` : ''}</ul></div>
       <form data-form="contact" class="card form">
         <label class="field"><span>${t('Ismingiz')}</span><input name="name" required minlength="2" maxlength="80" autocomplete="name"></label>
         <label class="field"><span>${t('Telefon yoki email')}</span><input name="contact" required minlength="3" maxlength="120"></label>
@@ -155,7 +158,7 @@ export async function home() {
       </form>
     </section>
     <footer class="foot2"><div><b class="logo-text">SARANJOM</b><small>${t('Uyingiz ozoda. Vaqtingiz o\'zingizniki.')}</small></div>
-      <nav aria-label="${t('Aloqa')}"><a href="#/services">${t('Xizmatlar')}</a><a href="#/#how">${t('Qanday ishlaydi')}</a><a href="#/register?role=cleaner">${t('Ariza topshirish')}</a><a href="#/terms">${t('Foydalanish shartlari')}</a></nav>
+      <nav aria-label="${t('Aloqa')}"><a href="#/services">${t('Xizmatlar')}</a><a href="#/#how">${t('Qanday ishlaydi')}</a><a href="#/register?role=cleaner">${t('Ariza topshirish')}</a><a href="#/terms">${t('Foydalanish shartlari')}</a><a href="#/privacy">${t('Maxfiylik siyosati')}</a></nav>
       <small>© SARANJOM</small></footer>`,
   };
 }

@@ -1,6 +1,6 @@
 // Mijoz kabineti: panel, buyurtmalar, buyurtma tafsiloti, manzillar.
 import { act, forms, inputs, refresh } from './bus.js';
-import { icon, HOME, ApiError, closeModal, confirmBox, del, fmtDate, fmtMin, formData, get, go, html, loc, loadCatalog, modal, money, post, put, stars, state, statusBadge, svcIcon, t, toast, PAY, PAYSTATE } from './core.js';
+import { icon, tagline, HOME, ApiError, closeModal, confirmBox, del, fmtDate, fmtMin, formData, get, go, html, loc, loadCatalog, modal, money, post, put, stars, state, statusBadge, svcIcon, t, toast, PAY, PAYSTATE } from './core.js';
 import { banner, bookingRow, empty, extrasText, favButton, timeline } from './views-shared.js';
 import { quoteTable } from './views-public.js';
 import { etaText, liveCard, photosCard, tracker, watch } from './views-progress.js';
@@ -23,14 +23,14 @@ async function dashboard() {
   const [d, cat, favs] = await Promise.all([get('/api/customer/dashboard'), loadCatalog(), get('/api/favorites')]);
   const c = d.counts, liked = new Set(favs.items);
   const services = [...cat.services].sort((a, b) => liked.has(b.id) - liked.has(a.id));      // sevimlilar birinchi
-  return { title: t('Bosh sahifa'), mount: () => d.live && watch(d.live, 'customer'), html: html`${banner('customer', `${t('Salom')}, ${state.user.full_name.split(' ')[0]}!`, t("Uyingiz ozoda. Vaqtingiz o'zingizniki."), html`<a class="btn" href="#/order">+ ${t('Yangi buyurtma')}</a>`)}
+  return { title: t('Bosh sahifa'), mount: () => d.live && watch(d.live, 'customer'), html: html`${banner('customer', `${t('Salom')}, ${state.user.full_name.split(' ')[0]}!`, tagline(cat), html`<a class="btn" href="#/order">+ ${t('Yangi buyurtma')}</a>`)}
     ${d.live ? html`<h2 class="first">${t('Hozir bajarilmoqda')}: ${loc(d.live, 'service_name')}</h2>${tracker(d.live)}${liveCard(d.live, 'customer')}<p><a class="btn ghost sm" href="#/customer/bookings/${d.live.id}">${t('Batafsil')} →</a></p>` : ''}
-    <div class="kpis"><div class="kpi"><b>${c.active}</b><span>${t('Faol buyurtmalar')}</span></div><div class="kpi"><b>${c.completed}</b><span>${t('Bajarilgan')}</span></div><div class="kpi"><b>${money(c.spent)}</b><span>${t('Jami sarflangan')}</span></div></div>
+    <div class="kpis"><button type="button" class="kpi drill" data-drawer="cstat" data-arg="active"><b>${c.active}</b><span>${t('Faol buyurtmalar')}</span></button><button type="button" class="kpi drill" data-drawer="cstat" data-arg="completed"><b>${c.completed}</b><span>${t('Bajarilgan')}</span></button><button type="button" class="kpi drill" data-drawer="cstat" data-arg="spent"><b>${money(c.spent)}</b><span>${t('Jami sarflangan')}</span></button></div>
     <div class="grid two-col"><div>
       ${d.next ? html`<h2 class="first">${t('Eng yaqin buyurtma')}</h2>${bookingRow(d.next, `/customer/bookings/${d.next.id}`, d.next.cleaner ? `🧹 ${d.next.cleaner.full_name}` : t('Tozalovchi qidirilmoqda...'))}<p class="eta-line">${icon('clock', 16)} ${t('Boshlanishiga')}: <b data-eta="${d.next.scheduled_at}">${etaText(d.next.scheduled_at)}</b></p>` : d.live ? '' : html`<div class="card cta-mini"><p>${t("Faol buyurtma yo'q. Uyni tozalatamizmi?")}</p><a class="btn" href="#/order">${t('Buyurtma berish')}</a></div>`}
       ${d.to_review.length ? html`<h2>${t('Baho kutayotgan ishlar')}</h2>${d.to_review.map((b) => bookingRow(b, `/customer/bookings/${b.id}`, t('Baho bering')))}` : ''}
       ${d.last_completed ? html`<div class="card rebook" data-reveal><div><small>${t('Oxirgi buyurtmani takrorlash')}</small><b>${loc(d.last_completed, 'service_name')}</b><small>${fmtDate(d.last_completed.scheduled_at)}</small></div><button class="btn" data-act="rebook" data-id="${d.last_completed.id}">${icon('repeat', 18)} ${t('Qayta buyurtma')}</button></div>` : ''}
-    </div><div>${setupCard(setupSteps(d.setup, d))}${monthlyChart(t('Oylik xarajat'), d.monthly)}</div></div>
+    </div><div>${setupCard(setupSteps(d.setup, d))}${monthlyChart(t('Oylik xarajat'), d.monthly, 'cstat')}</div></div>
     <h2>${t('Tez buyurtma')}</h2><p class="muted">${t("Yurakcha bosilgan xizmatlar birinchi turadi.")}</p>
     <div class="grid qgrid">${services.map((s) => html`<div class="qtile" data-reveal>${favButton(s, liked.has(s.id))}<a href="#/order?service=${s.id}"><div class="qtile-img">${photo(servicePhoto(s), '', { sizes: '(min-width: 900px) 20vw, 45vw' })}</div><b>${loc(s)}</b><small>${t('{price}dan', { price: money(s.base_price + s.price_per_room + s.price_per_bathroom) })}</small></a></div>`)}</div>` };
 }

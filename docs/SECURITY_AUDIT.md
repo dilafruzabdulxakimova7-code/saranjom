@@ -34,17 +34,20 @@ Belgilar: **Tasdiqlangan** — sinab ko‘rilgan. **Koddan ko‘rilgan** — o�
 
 Yon ta’sirlar: (1) Supabase ishlamay qolsa sayt endi bo‘sh baza bilan emas, **umuman ochilmaydi**. (2) Email yuborilmasa foydalanuvchiga buni aytmaymiz, faqat logda ko‘rinadi.
 | S-16 | Past | `.webp` rasmlar `application/octet-stream` bilan, gzip’da berilardi (Docker’ning minimal tasvirida `/etc/mime.types` yo‘q) | Tasdiqlangan (test) | MIME turlari kodda e’lon qilindi; rasm siqilmaydi, kun bo‘yi keshlanadi, kod esa har safar tekshiriladi | `test_pwa.py::test_images_have_the_right_type_*` |
+| S-17 | Past | **O-07.** O‘z akkaunti bilan muvaffaqiyatli kirib turgan hujumchi IP urinish hisobini nollab, boshqa akkauntlarni cheksiz “sepishi” (password spraying) mumkin edi | Tasdiqlangan (test avval qizil edi) | IP bo‘yicha faqat **muvaffaqiyatsiz** urinishlar sanaladi, muvaffaqiyatli kirish hisobni tiklamaydi; to‘g‘ri foydalanuvchilar bir-birini bloklamaydi | `test_security.py::test_a_successful_login_does_not_refill_the_ip_failure_budget`, `::test_many_successful_logins_from_one_ip_are_never_throttled` |
+| S-18 | O‘rta | **O-01 (kod tomoni).** Uvicorn `--forwarded-allow-ips='*'` bilan mijoz yozgan `X-Forwarded-For`ga ishonardi: har so‘rovda “yangi IP” bo‘lib barcha IP chegaralarini aylanib o‘tish mumkin edi | Tasdiqlangan (test avval qizil edi) | `--no-proxy-headers`; IP `TRUSTED_PROXY_HOPS=N` bo‘lsa sarlavhaning **o‘ngdan N-yozuvidan** olinadi (uni faqat o‘z proksimiz qo‘shadi), yozuv yetishmasa yoki IP bo‘lmasa — ulanish manzili | `test_security.py::test_client_ip_*` (3 ta) |
+| S-19 | Past | Open Graph manzillari uchun `Host` sarlavhasi HTML’ga yozilishi mumkin edi (yangi funksiya) | Tasdiqlangan (test) | `PUBLIC_URL` ustun; bo‘lmasa host faqat `harf/raqam/nuqta/tire[:port]` bo‘lsa olinadi, aks holda `localhost` | `test_discovery.py::test_a_forged_host_header_cannot_inject_markup` |
+| S-20 | O‘rta | “Ma’lumotlarimni yuklab olish” tozalovchiga buyurtmaning **umumiy narxini** (`price_total`) berardi, ilovada esa u faqat o‘z ulushini ko‘radi — platforma komissiyasi hisoblab chiqarilishi mumkin edi (yangi funksiyada topildi, hech qachon jonli saytda bo‘lmagan) | Tasdiqlangan (test avval qizil edi) | Eksport ilovadagi ko‘rinishga tenglashtirildi: mijozga `price_total`, tozalovchiga faqat `cleaner_payout` | `test_account_settings.py::test_a_cleaners_export_does_not_reveal_the_platform_commission` |
 
 ## Ochiq (hali tuzatilmagan)
 
 | # | Daraja | Muammo | Dalil | Reja |
 |---|---|---|---|---|
-| O-01 | O‘rta | IP bo‘yicha cheklovlarni `X-Forwarded-For` sarlavhasini o‘zgartirib aylanib o‘tish mumkin (ro‘yxatdan o‘tish, aloqa formasi). Parol taxminiga qarshi akkaunt cheklovi ishlaydi | Lokal tasdiqlangan; Render proksi zanjiri aniqlanmagan | Xavfsizlik bosqichi |
+| O-01 | O‘rta (qoldiq) | Kod tuzatildi (S-18). Qoldiq: Render proksi zanjiri **jonli tekshirilmagan** — `render.yaml`da `TRUSTED_PROXY_HOPS=1` **taxmin** (Render haqiqiy IP’ni oxiriga qo‘shadi deb). Kam qo‘yilsa foydalanuvchilar bir IP’da guruhlanadi (xavfsiz, lekin qattiq), ko‘p qo‘yilsa soxtalashtirish ochiladi | Kod: tasdiqlangan; Render: sinalmagan | Joylagandan keyin `docs/RELEASE_CHECKLIST.md` 7-band bo‘yicha tekshirish (egasi) |
 | O-02 | O‘rta | Email sozlanmagan hostingda yoki `REQUIRE_EMAIL_CODE=0` bo‘lsa, email tasdiqlanmasdan ro‘yxatdan o‘tiladi | Koddan ko‘rilgan | Email relay sozlanishi kerak (egasi) |
 | O-03 | Past | O‘chirilgan akkauntlarning Supabase Auth yozuvi qoladi (`usersync.py`) | Koddan ko‘rilgan | Keyingi ish |
 | O-05 | Past | SQLite so‘rovlari asosiy oqimda bajariladi (parol xeshi endi alohida oqimda) | Koddan ko‘rilgan | Performance bosqichi |
 | O-06 | Past | 20 ta noto‘g‘ri urinish bilan begona akkauntni 15 daqiqaga bloklab qo‘yish mumkin (passkey bilan kirish bunga bog‘liq emas) | Tasdiqlangan | Passkey yumshatdi |
-| O-07 | Past | Muvaffaqiyatli kirish IP hisoblagichini nollaydi (`routes/auth.py:99`) | Koddan ko‘rilgan | O-01 bilan birga |
 | O-11 | Past | Sinov karta to‘lovi hostingda yoqiq (`DEMO_MODE=1`) | Koddan ko‘rilgan | Haqiqiy mijozlar kelganda `0` — egasining qarori |
 
 ## Yangi funksiya: hujjat yuklash (4-bosqich)
@@ -94,3 +97,17 @@ scrypt parol xeshi; httpOnly + SameSite cookie; sessiyani serverda bekor qilish;
 ## Tekshirilmagan
 
 Jonli Render/Supabase sozlamalari; Docker image yig‘ilishi; bog‘liqliklar CVE skaneri; yuklama sinovi; Gmail relay'ning joylangan nusxasi.
+
+
+## Yangi imkoniyatlar yuzasi (2026-12-19: sozlamalar, batafsil panellar, ma’lumot yuklab olish)
+
+| Yangi yo‘l | Kim | Himoya |
+|---|---|---|
+| `GET/PUT /api/admin/settings/{group}`, `POST …/reset`, `GET /api/admin/settings/all` | faqat admin | `require("admin")`; har guruh Pydantic modeli (tur, oraliq, uzunlik); noma’lum guruh 404; har o‘zgarish `audit` jurnalida (qaysi kalitlar) |
+| `GET /api/admin/system`, `POST …/test-email`, `POST …/backup` | faqat admin | Maxfiy qiymatlar (kalit, parol, token) javobga **kirmaydi**, faqat “sozlangan/yo‘q”; test xat **faqat adminning o‘z emailiga**, soatiga 5 ta |
+| `GET /api/public/content?doc=terms|privacy` | hamma | Faqat ikki hujjat nomi; matn HTML sifatida emas, `html` shabloni orqali **ekranlanib** chiqariladi (XSS yo‘q); e’lon va shior ham shunday |
+| `GET/PUT /api/account/prefs`, `GET /api/account/export` | kirgan foydalanuvchi | Faqat **o‘z** ma’lumoti (boshqa id qabul qilinmaydi); eksportda parol xeshi, boshqa odamlarning ma’lumoti, sessiya tokenlari yo‘q; tozalovchiga umumiy narx/komissiya emas, faqat o‘z ulushi (S-20); attachment sifatida |
+| `GET /api/admin/analytics/jobs` | faqat admin | `kind/weekday/hour/date/days` tekshiriladi (422), qatorlar soni cheklangan |
+| `/robots.txt`, `/sitemap.xml`, `/` (Open Graph) | hamma | `/api/` qidiruvdan yopiq; sarlavhadan kelgan matn tekshiriladi (S-19) |
+
+Qoidalar server tomonida majburlanadi (frontend yashirgani yetarli emas): texnik ishlar rejimida buyurtma 503, minimal summa 422, faol buyurtmalar limiti 409, yopiq ro‘yxatdan o‘tish 403, hujjatsiz ariza tasdiqlanmaydi 409, bildirishnoma o‘chirilsa yozilmaydi. Bildirishnoma sozlamalari faqat chat va yangi takliflarga ta’sir qiladi — buyurtma holati va xavfsizlik xabarlari o‘chirilmaydi.

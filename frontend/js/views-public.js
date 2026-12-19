@@ -4,6 +4,7 @@ import { ApiError, showErrors, HOME, WD, addDays, debounce, formData, fmtDate, f
 import { favButton, pwInput, pwRules, samePassword } from './views-shared.js';
 import { home, servicePhoto } from './views-home.js';
 import { photo } from './ui.js';
+import { logo } from './logo.js';
 import { getPasskey, passkeyError, passkeySupported } from './passkey.js';
 
 const field = (label, input, hint) => html`<label class="field"><span>${label}</span>${input}${hint ? html`<small class="hint">${hint}</small>` : ''}</label>`;
@@ -44,7 +45,7 @@ async function authPage(inner, { role = 'customer', photos = ['home-bright', 'te
     <ul class="auth-points for-${r}">${POINTS[r].map(([ic, text]) => html`<li>${icon(ic, 18)}<span>${text}</span></li>`)}</ul>`;
   return html`<div class="auth-shell" data-role="${role}">
     <aside class="auth-side"><div class="auth-photo a">${photo(photos[0], '', { sizes: '(min-width: 900px) 46vw, 100vw', eager: true })}</div><div class="auth-photo b">${photo(photos[1], '', { sizes: '(min-width: 900px) 46vw, 100vw' })}</div>
-      <div class="auth-over"><a href="#/" class="auth-logo"><span class="logo-mark">S</span><span>SARANJOM</span></a>
+      <div class="auth-over"><a href="#/" class="auth-logo" aria-label="SARANJOM">${logo(44)}<span>SARANJOM</span></a>
         <div class="auth-copy">${side('customer')}${side('cleaner')}
           <div class="auth-stats"><span><b>${st.completed}</b> ${t('buyurtma bajarildi')}</span>${st.rating ? html`<span><b>${st.rating} ★</b> ${t("o'rtacha baho")}</span>` : ''}<span><b>${st.cleaners}</b> ${t('tozalovchi')}</span></div></div></div></aside>
     <div class="auth">${inner}</div></div>`;
@@ -68,7 +69,7 @@ async function login() {
       <p class="secure-note">${icon('lock', 15)} ${t("Parollar xeshlanadi. Barmoq izi yoki yuz (passkey) bilan parolsiz kirish mumkin.")}</p>
     </form>
     ${cat.demo ? html`<div class="demo-box"><h3>${t('Sinov uchun tayyor hisoblar')}</h3><p class="muted">${t("Parol hammasiga bir xil: Saranjom-2026")}</p>
-      <div class="demo-grid">${demoRoles.map(([e, r, ic]) => html`<button class="demo-btn" data-act="demo-login" data-email="${e}">${icon(ic, 20)}<span><b>${t(r)}</b><small>${e}</small></span></button>`)}</div></div>` : ''}`),
+      <p class="demo-hint muted">${t("Tanlang — email va parol maydonlarga yoziladi, keyin «Kirish» tugmasini bosing")}</p><div class="demo-grid">${demoRoles.map(([e, r, ic]) => html`<button type="button" class="demo-btn" data-act="demo-fill" data-email="${e}">${icon(ic, 20)}<span><b>${t(r)}</b><small>${e}</small></span></button>`)}</div></div>` : ''}`),
   };
 }
 async function afterAuth() {
@@ -92,7 +93,16 @@ act['passkey-login'] = async (el) => {
     else toast(passkeyError(e), 'bad');
   } finally { el.disabled = false; }
 };
-act['demo-login'] = async (el) => { await post('/api/auth/login', { login: el.dataset.email, password: 'Saranjom-2026' }); await afterAuth(); };
+act['demo-fill'] = (el) => {
+  const form = document.querySelector('form[data-form="login"]');
+  form.elements.login.value = el.dataset.email;
+  form.elements.password.value = 'Saranjom-2026';
+  document.querySelectorAll('.demo-btn').forEach((b) => b.classList.toggle('filled', b === el));
+  const submit = form.querySelector('button[type="submit"]');
+  submit.classList.remove('nudge'); void submit.offsetWidth; submit.classList.add('nudge');          // tugmaga e'tibor tortiladi
+  submit.focus();
+  toast(t('Maydonlar to\'ldirildi'));
+};
 
 async function register({ query }) {
   const role = query.get('role') === 'cleaner' ? 'cleaner' : 'customer';
@@ -192,17 +202,6 @@ forms.reset = async (form) => {
   go('/login');
 };
 
-function terms() {
-  return {
-    title: t('Foydalanish shartlari'),
-    html: html`<div class="prose"><h1>${t('Foydalanish shartlari')}</h1>
-    <p>${t("SARANJOM — mijozlar va tozalovchilarni bog'laydigan platforma. Buyurtma narxi buyurtma berilganda belgilanadi va keyin o'zgarmaydi.")}</p>
-    <h3>${t('Bekor qilish')}</h3><p>${t("Tozalovchi buyurtmani qabul qilmagan bo'lsa yoki ishga belgilangan muddatdan ko'p vaqt qolgan bo'lsa, bekor qilish bepul. Muddatdan keyin bekor qilinsa, onlayn to'langan summaning 50% qaytariladi.")}</p>
-    <h3>${t("Shaxsiy ma'lumotlar")}</h3><p>${t("Manzilingiz va telefon raqamingiz faqat buyurtmani qabul qilgan tozalovchiga ko'rinadi. Parollar xeshlangan holda saqlanadi. Akkauntni istalgan vaqtda o'chirish mumkin.")}</p>
-    <h3>${t("Tozalovchilar uchun")}</h3><p>${t("Ariza administrator tomonidan ko'rib chiqiladi. Platforma xizmat haqidan komissiya ushlab qoladi; sizning ulushingiz har bir buyurtmada oldindan ko'rsatiladi.")}</p></div>`,
-  };
-}
-
 // ---------- Buyurtma ustasi ----------
 const wiz = JSON.parse(sessionStorage.getItem('wiz') || 'null') || { step: 1, service_id: null, rooms: 2, bathrooms: 1, extras: [], area_id: null, date: '', time: '', address_id: null, payment_method: 'cash', note: '' };
 const saveWiz = () => sessionStorage.setItem('wiz', JSON.stringify(wiz));
@@ -255,7 +254,7 @@ function wizardHtml(cat, addresses) {
   const body = { 1: stepServices, 2: stepDetails, 3: stepWhen, 4: stepConfirm }[wiz.step](cat, addresses);
   return html`${stepsBar()}<div class="wiz-grid"><div class="wiz-body">${body}</div>${summary(cat)}</div>`;
 }
-const stepServices = (cat) => html`<h2 class="first">${t('Qaysi xizmat kerak?')}</h2><div class="grid svc-pick">${cat.services.map((s) => html`<button type="button" class="svc2 pick ${wiz.service_id === s.id ? 'on' : ''}" data-act="wiz-service" data-id="${s.id}" aria-pressed="${wiz.service_id === s.id}">
+const stepServices = (cat) => html`<h2 class="first">${t('Qaysi xizmat kerak?')}</h2><div class="grid svc-pick">${cat.services.map((s) => html`<button type="button" data-tilt="5" class="svc2 pick ${wiz.service_id === s.id ? 'on' : ''}" data-act="wiz-service" data-id="${s.id}" aria-pressed="${wiz.service_id === s.id}">
   <div class="svc2-img">${photo(servicePhoto(s), '', { sizes: '(min-width: 900px) 24vw, 92vw' })}<span class="svc2-ic">${icon('clock', 14)} ${fmtMin(s.base_minutes + s.minutes_per_room + s.minutes_per_bathroom)}</span><span class="pick-mark">${icon('check', 18)}</span></div>
   <div class="svc2-body"><h3>${loc(s)}</h3><p>${loc(s, 'desc')}</p><div class="svc2-foot"><span class="price">${t('{price}dan', { price: money(s.base_price) })}</span></div></div></button>`)}</div>`;
 const counter = (name, label, val, min, max, ic) => html`<div class="counter2"><span class="ic-bub">${icon(ic, 22)}</span><span class="grow"><b>${label}</b></span><div class="step2"><button type="button" class="step2-b" data-act="wiz-count" data-name="${name}" data-d="-1" aria-label="${t('Kamaytirish')}" ${val <= min ? 'disabled' : ''}>−</button><output aria-live="polite">${val}</output><button type="button" class="step2-b" data-act="wiz-count" data-name="${name}" data-d="1" aria-label="${t("Ko'paytirish")}" ${val >= max ? 'disabled' : ''}>+</button></div></div>`;
@@ -365,6 +364,5 @@ export const publicRoutes = [
   { path: '/login', render: login, guest: true },
   { path: '/register', render: register, guest: true },
   { path: '/forgot', render: forgot, guest: true },
-  { path: '/terms', render: terms },
   { path: '/order', render: order },
 ];

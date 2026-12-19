@@ -11,6 +11,11 @@ function initialLang() {
   try { const s = localStorage.getItem('lang'); if (Object.hasOwn(LANGS, s)) return s; } catch { /* private mode */ }
   return (navigator.language || '').slice(0, 2) === 'ru' ? 'ru' : 'uz';
 }
+const hadCookie = /(?:^|;\s*)lang=(uz|ru|en)/.test(document.cookie);
+let hadStored = false;
+try { hadStored = Object.hasOwn(LANGS, localStorage.getItem('lang')); } catch { /* private rejim */ }
+/** Foydalanuvchi tilni hali tanlamagan (birinchi tashrif) bo'lsa — administrator belgilagan boshlang'ich til qo'llanadi. */
+export const langWasChosen = hadCookie || hadStored;
 export let lang = initialLang();
 export function setLang(l) {
   lang = l;
@@ -27,6 +32,8 @@ export function t(text, params) {
   return s;
 }
 /** Server yoki katalog ob'ektidagi name_uz / name_ru / name_en maydonidan tanlash. */
+/** Administrator sozlamalaridagi shior (tilga mos), bo'lmasa tayyor matn. */
+export const tagline = (cat) => cat?.settings?.general?.[`tagline_${lang}`] || t("Uyingiz ozoda. Vaqtingiz o'zingizniki.");
 export const loc = (o, base = 'name') => (o && (o[`${base}_${lang}`] || o[`${base}_uz`])) || '';
 
 // ---------- Xavfsiz HTML ----------

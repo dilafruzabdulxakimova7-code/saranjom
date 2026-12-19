@@ -21,6 +21,11 @@
   --lvl-new-bg: #e6ebf1; --lvl-new-fg: #33475b; --lvl-bronze-bg: #f6e3d3; --lvl-bronze-fg: #7a3b12; --lvl-silver-bg: #dfe6ee; --lvl-silver-fg: #2b3d52;
   --lvl-gold-bg: #fdf0c4; --lvl-gold-fg: #7a4f00; --lvl-diamond-bg: #dbeafe; --lvl-diamond-fg: #1e40af;
   --heat-0: #eef2f6; --heat-1: #c7ecdc; --heat-2: #86d7b5; --heat-3: #34b17f; --heat-4: #047857;
+  --glass-1: rgba(255, 255, 255, .72); --glass-2: rgba(255, 255, 255, .9); --glass-edge: rgba(255, 255, 255, .7); --glass-line: rgba(15, 31, 51, .09); --glass-shadow: 0 10px 34px rgba(15, 31, 51, .08);
+  --orb-customer-a: rgba(16, 185, 129, .30); --orb-customer-b: rgba(56, 189, 248, .22); --orb-customer-c: rgba(250, 204, 21, .15);
+  --orb-cleaner-a: rgba(34, 211, 238, .30); --orb-cleaner-b: rgba(16, 185, 129, .20); --orb-cleaner-c: rgba(99, 102, 241, .16);
+  --orb-admin-a: rgba(129, 140, 248, .32); --orb-admin-b: rgba(244, 114, 182, .18); --orb-admin-c: rgba(34, 211, 238, .16);
+  --dot: rgba(255, 255, 255, .17); --logo-shadow: rgba(4, 120, 87, .35); --shine: rgba(255, 255, 255, .5);
 
   /* rangga bog'liq bo'lmagan tokenlar */
   --r-sm: 10px; --r: 14px; --r-lg: 22px; --r-pill: 999px;
@@ -52,6 +57,11 @@
   --lvl-new-bg: #243450; --lvl-new-fg: #d3dbe6; --lvl-bronze-bg: #3a2412; --lvl-bronze-fg: #f2c9a4; --lvl-silver-bg: #2a3648; --lvl-silver-fg: #d3dbe6;
   --lvl-gold-bg: #3a2c0c; --lvl-gold-fg: #fcd34d; --lvl-diamond-bg: #0c2f4a; --lvl-diamond-fg: #9bd8fb;
   --heat-0: #18263b; --heat-1: #12453a; --heat-2: #17705a; --heat-3: #25a07c; --heat-4: #6ee7b7;
+  --glass-1: rgba(17, 28, 46, .66); --glass-2: rgba(17, 28, 46, .88); --glass-edge: rgba(255, 255, 255, .11); --glass-line: rgba(255, 255, 255, .07); --glass-shadow: 0 10px 34px rgba(0, 0, 0, .35);
+  --orb-customer-a: rgba(52, 211, 153, .20); --orb-customer-b: rgba(56, 189, 248, .14); --orb-customer-c: rgba(250, 204, 21, .07);
+  --orb-cleaner-a: rgba(34, 211, 238, .20); --orb-cleaner-b: rgba(52, 211, 153, .12); --orb-cleaner-c: rgba(129, 140, 248, .14);
+  --orb-admin-a: rgba(129, 140, 248, .26); --orb-admin-b: rgba(244, 114, 182, .12); --orb-admin-c: rgba(34, 211, 238, .12);
+  --dot: rgba(255, 255, 255, .10); --logo-shadow: rgba(0, 0, 0, .5); --shine: rgba(255, 255, 255, .18);
 }
 
 /* ---------- asos ---------- */

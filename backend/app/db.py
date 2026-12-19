@@ -384,16 +384,26 @@ EXTRAS_EN = {"oven": "Inside the oven", "fridge": "Inside the fridge", "windows"
              "ironing": "Ironing (1 hour)", "cabinets": "Inside kitchen cabinets"}
 
 DEFAULT_SETTINGS = {
-    "booking": {"min_lead_hours": 3, "max_days_ahead": 60, "work_start": 8, "work_end": 20, "free_cancel_hours": 12},
-    "contact": {"phone": "+998 90 000 00 00", "email": "hello@saranjom.uz", "telegram": "saranjom"},
+    "booking": {"min_lead_hours": 3, "max_days_ahead": 60, "work_start": 8, "work_end": 20, "free_cancel_hours": 12,
+                "late_refund_percent": 50, "max_active_bookings": 10, "min_order_total": 0},
+    "contact": {"phone": "+998 90 000 00 00", "email": "hello@saranjom.uz", "telegram": "saranjom", "instagram": "",
+                "address_uz": "", "address_ru": "", "address_en": "", "hours_uz": "", "hours_ru": "", "hours_en": ""},
     "commission": {"bps": 2000},
+    "general": {"tagline_uz": "Uyingiz ozoda. Vaqtingiz o'zingizniki.", "tagline_ru": "Ваш дом в порядке. Ваше время — ваше.", "tagline_en": "A clean home. Your time is your own.",
+                "default_language": "uz", "allow_customer_signup": True, "allow_cleaner_signup": True,
+                "maintenance": False, "maintenance_uz": "", "maintenance_ru": "", "maintenance_en": ""},
+    "cleaners": {"require_documents": False},
+    "notifications": {"admin_application": True, "admin_complaint": True, "admin_contact": True},
+    "content": {"announcement_on": False, "announcement_kind": "info", "announcement_uz": "", "announcement_ru": "", "announcement_en": "",
+                "terms_uz": "", "terms_ru": "", "terms_en": "", "privacy_uz": "", "privacy_ru": "", "privacy_en": ""},
 }
-PUBLIC_SETTINGS = ("booking", "contact")
+PUBLIC_SETTINGS = ("booking", "contact", "general")
 
 # Eski bazaga (jumladan zaxiradan tiklanganiga) keyin qo'shilgan ustunlar
 _TEXT = "TEXT NOT NULL DEFAULT ''"
 ADDED_COLUMNS = (("sessions", "expires_at", "TEXT"), ("areas", "name_en", _TEXT), ("services", "name_en", _TEXT), ("services", "desc_en", _TEXT),
-                 ("extras", "name_en", _TEXT), ("bookings", "service_name_en", _TEXT), ("bookings", "area_name_en", _TEXT))
+                 ("extras", "name_en", _TEXT), ("bookings", "service_name_en", _TEXT), ("bookings", "area_name_en", _TEXT),
+                 ("users", "prefs", "TEXT NOT NULL DEFAULT '{}'"))
 
 
 def connect() -> sqlite3.Connection:
@@ -434,7 +444,8 @@ def rows(cur) -> list[dict]:
 
 def get_setting(db, key: str) -> dict:
     r = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
-    return json.loads(r["value"]) if r else dict(DEFAULT_SETTINGS[key])
+    # eski bazada yangi kalitlar bo'lmasligi mumkin: standart qiymat bilan to'ldiriladi
+    return {**DEFAULT_SETTINGS[key], **json.loads(r["value"])} if r else dict(DEFAULT_SETTINGS[key])
 
 
 def _allow_english(con: sqlite3.Connection) -> None:
