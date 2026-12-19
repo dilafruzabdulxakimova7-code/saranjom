@@ -20,6 +20,15 @@ from .conftest import H, PASSWORD, add_address, book, make_user
 PUBLISHED = "Saranjom-2026"      # README va kodda ochiq yozilgan demo parol
 
 
+@pytest.fixture(autouse=True)
+def _fresh_login_budget():
+    """Bu fayldagi testlar ko'p marta xato kirishni sinaydi: umumiy IP hisobi keyingi fayllarga o'tib qolmasin."""
+    from app.security import login_limiter
+    login_limiter._hits.clear()
+    yield
+    login_limiter._hits.clear()
+
+
 def _demo_user(email: str, role: str, password: str = PUBLISHED) -> int:
     with get_db() as db:
         return db.execute("INSERT INTO users (full_name, email, password_hash, role, is_demo) VALUES ('Demo', ?, ?, ?, 1)",
@@ -305,3 +314,48 @@ def test_env_example_comments_do_not_become_values(monkeypatch, tmp_path):
     assert os.environ["SECRET_KEY"] == "" and os.environ["SUPABASE_SERVICE_KEY"] == ""
     assert os.environ["SEED_DEMO"] == "1" and os.environ["DEMO_MODE"] == "1"
     assert os.environ["QUOTED"] == "parol # bilan" and os.environ["HASH_INSIDE"] == "ab#cd"
+
+
+# ---------------- DEMO_PASSWORD: productionda demo hisoblar shaxsiy parol bilan ishlaydi ----------------
+def test_private_demo_password_opens_locked_demo_accounts_in_production(monkeypatch):
+    _demo_user("priv-admin@demo.uz", "admin")
+    monkeypatch.setattr(settings, "ENV", "production")
+    main.lock_published_demo_accounts()
+    assert _login("priv-admin@demo.uz", PUBLISHED).status_code == 403
+    monkeypatch.setenv("DEMO_PASSWORD", "Demo-Shaxsiy-5531")
+    main.apply_private_demo_password()
+    main.lock_published_demo_accounts()
+    assert _login("priv-admin@demo.uz", "Demo-Shaxsiy-5531").status_code == 200
+    assert _login("priv-admin@demo.uz", PUBLISHED).status_code == 401
+
+
+@pytest.mark.parametrize("bad", ["", "Qisqa-1Aa", PUBLISHED, "faqat-kichik-harflar-123"])
+def test_weak_or_missing_demo_password_changes_nothing(monkeypatch, bad):
+    email = f"weak{len(bad)}-demo@demo.uz"
+    _demo_user(email, "customer")
+    monkeypatch.setattr(settings, "ENV", "production")
+    monkeypatch.setenv("DEMO_PASSWORD", bad)
+    main.apply_private_demo_password()
+    main.lock_published_demo_accounts()
+    assert _login(email, PUBLISHED).status_code == 403
+
+
+def test_demo_password_does_nothing_outside_production(monkeypatch):
+    _demo_user("dev-priv@demo.uz", "customer")
+    monkeypatch.setattr(settings, "ENV", "development")
+    monkeypatch.setenv("DEMO_PASSWORD", "Demo-Shaxsiy-5531")
+    main.apply_private_demo_password()
+    assert _login("dev-priv@demo.uz", PUBLISHED).status_code == 200
+
+
+def test_demo_password_leaves_real_accounts_and_manual_blocks_alone(monkeypatch):
+    with get_db(immediate=True) as db:
+        db.execute("INSERT INTO users (full_name, email, password_hash, role, is_demo) VALUES ('Real', 'real-person@x.uz', ?, 'customer', 0)",
+                   (hash_password("Haqiqiy-Parol-71"),))
+        db.execute("INSERT INTO users (full_name, email, password_hash, role, is_demo, is_active, block_reason) VALUES ('M', 'manual-block@demo.uz', ?, 'customer', 1, 0, 'Admin bloklagan')",
+                   (hash_password(PUBLISHED),))
+    monkeypatch.setattr(settings, "ENV", "production")
+    monkeypatch.setenv("DEMO_PASSWORD", "Demo-Shaxsiy-5531")
+    main.apply_private_demo_password()
+    assert _login("real-person@x.uz", "Haqiqiy-Parol-71").status_code == 200
+    assert _login("manual-block@demo.uz", "Demo-Shaxsiy-5531").status_code == 403

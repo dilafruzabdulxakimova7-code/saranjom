@@ -215,6 +215,27 @@ def lock_published_demo_accounts() -> None:
                 log.warning("Ochiq parolli demo hisob bloklandi: %s", u["email"])
 
 
+def apply_private_demo_password() -> None:
+    """Productionda demo hisoblar internetda ham ishlashi uchun: Render'da DEMO_PASSWORD berilgan bo'lsa, barcha demo hisoblarning
+    paroli shunga almashtiriladi va "Ochiq demo paroli" sababli bloklanganlari ochiladi. Parol repoda emas, faqat Render muhitida.
+    Yaroqsiz parol (qisqa, kuchsiz yoki ochiq demo paroli) e'tiborga olinmaydi: hisoblar bloklanishda qoladi."""
+    password = os.getenv("DEMO_PASSWORD", "")
+    if settings.ENV != "production" or not password:
+        return
+    from .security import hash_password, password_problem, revoke_user_sessions, verify_password
+    if password == PUBLISHED_DEMO_PASSWORD or len(password) < 12 or password_problem(password):
+        log.warning("DEMO_PASSWORD e'tiborga olinmadi: kamida 12 belgi, katta-kichik harf va raqam bo'lishi, ochiq demo paroli bo'lmasligi kerak")
+        return
+    with get_db(immediate=True) as db:
+        for u in db.execute("SELECT id, email, password_hash, is_active, block_reason FROM users WHERE is_demo = 1 AND deleted_at IS NULL").fetchall():
+            if not verify_password(password, u["password_hash"]):
+                db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), u["id"]))
+                revoke_user_sessions(db, u["id"])
+            if not u["is_active"] and u["block_reason"] == "Ochiq demo paroli":
+                db.execute("UPDATE users SET is_active = 1, block_reason = NULL WHERE id = ?", (u["id"],))
+                log.info("Demo hisob ochildi (shaxsiy DEMO_PASSWORD): %s", u["email"])
+
+
 def seed_if_requested() -> None:
     if os.getenv("SEED_DEMO", "").strip().lower() not in ("1", "true", "yes", "on"):
         return
@@ -234,6 +255,7 @@ async def lifespan(app):
     persist.restore()        # Supabase sozlangan bo'lsa: oxirgi nusxani tiklash
     init_db()
     seed_if_requested()
+    apply_private_demo_password()
     lock_published_demo_accounts()
     ensure_admins()
     housekeeping.expire_stale()
