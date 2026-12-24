@@ -157,8 +157,8 @@ async def create_booking(request: Request):
     if not booking_limiter.hit(f"u{user['id']}"):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     data = await parse_body(request, BookingIn)
-    from ..config import settings
-    if data.payment_method == "test_card" and not settings.PAYMENT_TEST_MODE:
+    from .. import sandbox
+    if data.payment_method == "test_card" and not sandbox.payment_test_mode():
         raise HTTPException(400, tr("Onlayn to'lov hozircha ulanmagan. Naqd to'lovni tanlang"))
     with get_db(immediate=True) as db:
         if data.idempotency_key:

@@ -15,9 +15,11 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from . import sandbox
 from .config import PUBLISHED_DEMO_PASSWORD, settings
 from .db import get_db, init_db
 from .i18n import SUPPORTED, current_lang, detect_lang, tr
+from .security import _token, decode_token
 from .routes import account, admin, auth, billing, bookings, contracts, documents, passkeys, progress, public, tracking
 from .utils import ApiValidationError
 
@@ -45,6 +47,13 @@ class BodyTooLarge(Exception):
     pass
 
 
+def _is_demo_session(scope: Scope) -> bool:
+    """Imzolangan tokendagi `dm` belgisi: sessiya demo bazada ochilgan (soxtalashtirib bo'lmaydi)."""
+    token = _token(Request(scope))
+    payload = decode_token(token) if token else None
+    return bool(payload and payload.get("dm"))
+
+
 class SecurityMiddleware:
     """1) Har javobga xavfsizlik sarlavhalari. 2) CSRF: API'ga o'zgartiruvchi so'rovlar faqat 'X-Requested-With: fetch' bilan
     (begona sayt brauzer orqali bunday sarlavha qo'sha olmaydi). 3) So'rov hajmi chegarasi."""
@@ -58,6 +67,17 @@ class SecurityMiddleware:
         headers = dict(scope.get("headers") or [])
         current_lang.set(detect_lang(headers.get(b"cookie", b"").decode("latin-1"), headers.get(b"accept-language", b"").decode("latin-1")))
         path = scope["path"]
+        sandbox_token = None
+        if settings.DEMO_SANDBOX and _is_demo_session(scope):
+            sandbox_token = sandbox._active.set(True)         # shu so'rov davomida baza amallari demo bazada
+            sandbox.touch()
+        try:
+            await self._handle(scope, receive, send, headers, path)
+        finally:
+            if sandbox_token is not None:
+                sandbox._active.reset(sandbox_token)
+
+    async def _handle(self, scope: Scope, receive: Receive, send: Send, headers: dict, path: str):
         if scope["method"] in UNSAFE_METHODS and path.startswith("/api/"):
             if headers.get(b"x-requested-with") != b"fetch":
                 return await JSONResponse({"detail": tr("CSRF tekshiruvidan o'tmadi")}, status_code=403)(scope, receive, send)
@@ -255,6 +275,8 @@ async def lifespan(app):
     persist.restore()        # Supabase sozlangan bo'lsa: oxirgi nusxani tiklash
     init_db()
     seed_if_requested()
+    if settings.DEMO_SANDBOX:
+        sandbox.rebuild()          # demo bazani har ishga tushganda toza nusxadan boshlaymiz
     apply_private_demo_password()
     lock_published_demo_accounts()
     ensure_admins()

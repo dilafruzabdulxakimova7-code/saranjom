@@ -179,10 +179,10 @@ async function systemPanel() {
   const checks = [
     row(s.https || !prod, t('HTTPS manzil'), s.https ? s.public_url : t('PUBLIC_URL https:// bilan boshlanishi kerak (passkey va xavfsiz cookie uchun)')),
     row(s.security.cookie_secure || !prod, t('Xavfsiz cookie'), ''),
-    row(s.security.trusted_proxy_hops > 0 || !prod, t('Proksi ortidagi IP'), s.security.trusted_proxy_hops > 0 ? `TRUSTED_PROXY_HOPS = ${s.security.trusted_proxy_hops}` : t("TRUSTED_PROXY_HOPS = 0: proksi ortida hamma foydalanuvchi bitta IP bo'lib ko'rinadi va kirish chegarasi hammaga birdan ta'sir qiladi")),
+    row(s.security.trusted_proxy_hops > 0 || !prod, t('Proksi ortidagi IP'), s.security.trusted_proxy_hops > 0 ? `TRUSTED_PROXY_HOPS = ${s.security.trusted_proxy_hops}${s.security.client_ip_header ? ` · ${s.security.client_ip_header}` : ''} · ${t('Sizning IP')}: ${s.your_ip}` : t("TRUSTED_PROXY_HOPS = 0: proksi ortida hamma foydalanuvchi bitta IP bo'lib ko'rinadi va kirish chegarasi hammaga birdan ta'sir qiladi")),
     row(s.email.configured ? true : prod ? false : null, t('Email yuborish'), s.email.configured ? (s.email.channel === 'relay' ? t("Gmail ko'prigi") : 'SMTP') : t("Sozlanmagan: ro'yxatdan o'tish va parolni tiklash kodlari yuborilmaydi")),
     row(s.persistence.enabled ? !s.persistence.last_error : prod ? false : null, t('Doimiy saqlash (Supabase)'), s.persistence.enabled ? (s.persistence.last_error ? s.persistence.last_error : `${t('Oxirgi zaxira')}: ${age(s.persistence.last_ok)}`) : t("Yoqilmagan: server qayta ishga tushganda ma'lumotlar yo'qolishi mumkin")),
-    row(!(s.demo_mode && prod), t('Demo rejim'), s.demo_mode ? t("Yoqilgan: haqiqiy ishga tushirishda DEMO_MODE=0 qo'ying") : t("O'chirilgan")),
+    row(!(s.demo_mode && prod) || s.demo_sandbox, t('Demo rejim'), s.demo_mode ? (s.demo_sandbox ? t("Yoqilgan: demo hisoblar alohida bazada, haqiqiy ma'lumotga tegmaydi") : t("Yoqilgan: haqiqiy ishga tushirishda DEMO_MODE=0 qo'ying")) : t("O'chirilgan")),
     row(!(s.payment_test_mode && prod), t('Sinov karta'), s.payment_test_mode ? t('Yoqilgan (faqat demo uchun)') : t("O'chirilgan")),
     row(s.counts.users > 0, t('Administrator akkaunti'), ''),
     row(!g.general.maintenance, t('Texnik ishlar rejimi'), g.general.maintenance ? t("Yoqilgan: yangi buyurtma berib bo'lmaydi") : t("O'chirilgan")),

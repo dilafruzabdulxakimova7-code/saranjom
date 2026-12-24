@@ -88,9 +88,10 @@ def test_demo_data_needs_a_private_password_in_production(monkeypatch, env, seed
 def test_production_never_advertises_demo_login(monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", True)
     monkeypatch.setattr(settings, "ENV", "production")
+    monkeypatch.setattr(settings, "DEMO_SANDBOX", False)               # alohida demo bazasiz productionda demo hisoblar ko'rsatilmaydi
     assert TestClient(app).get("/api/catalog").json()["demo"] is False
     monkeypatch.setattr(settings, "ENV", "development")
-    assert TestClient(app).get("/api/catalog").json()["demo"] is True
+    assert TestClient(app).get("/api/catalog").json()["demo"]["password"]
 
 
 # ---------------- Zaxirani tiklash ----------------

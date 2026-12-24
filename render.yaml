@@ -14,14 +14,14 @@ services:
         value: "0"
       - key: DEMO_MODE
         value: "1"
-      - key: DEMO_PASSWORD
-        sync: false
       - key: SUPABASE_BUCKET
         value: saranjom-data
       - key: PUBLIC_URL
         sync: false
       - key: TRUSTED_PROXY_HOPS
-        value: "1"                  # TAXMIN: Render proksisi haqiqiy IP'ni X-Forwarded-For oxiriga qo'shadi. Joylagandan keyin tekshiring (docs/RELEASE_CHECKLIST.md)
+        value: "1"
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip     # Render oldida Cloudflare turadi: X-Forwarded-For oxirida mijoz emas, chekka serveri bo'lishi mumkin. Joylagandan keyin Sozlamalar > Tizim'da "Sizning IP" ni tekshiring
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_KEY

@@ -1167,5 +1167,20 @@ export const EN = {
   "Onlayn to'langan ish: ulushingiz": "Job paid online: your share",
   "Naqd ish: platforma komissiyasi": "Cash job: platform commission",
   "O'tkazma": "Transfer",
-  "Tozalovchi yo'lga chiqdi": "The cleaner set off"
+  "Tozalovchi yo'lga chiqdi": "The cleaner set off",
+  "Ariza tasdiqlanishini kutmoqda": "The application is waiting for approval",
+  "Hamma bo'lim va sozlamalar": "Every section and setting",
+  "Hisobni tanlang: email va parol o'zi yoziladi": "Pick an account: the email and password fill in by themselves",
+  "Ish jarayoni va suratlar": "Job progress and photos",
+  "Jadval va daromad": "Schedule and earnings",
+  "Joylashuvni ulashish": "Sharing the location",
+  "Onlayn to'lov va qaytarish": "Online payment and refunds",
+  "Parol hammasiga bir xil": "The password is the same for all",
+  "Rus tilidagi kabinet": "Account in Russian",
+  "Sayt qanday ishlaydi": "How the site works",
+  "Shartnoma imzolash": "Signing the agreement",
+  "Tarix va hozirgi ish": "History and the job in progress",
+  "{name} tanlandi. Endi «Kirish» tugmasini bosing": "{name} selected. Now press «Sign in»",
+  "Sizning IP": "Your IP",
+  "Yoqilgan: demo hisoblar alohida bazada, haqiqiy ma'lumotga tegmaydi": "On: demo accounts live in a separate database and never touch the real data"
 };

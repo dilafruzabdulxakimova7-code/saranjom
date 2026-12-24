@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from .config import settings
-from . import checklists, geo
+from . import checklists, geo, sandbox
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -447,7 +447,7 @@ ADDED_COLUMNS = (("sessions", "expires_at", "TEXT"), ("areas", "name_en", _TEXT)
 
 
 def connect() -> sqlite3.Connection:
-    con = sqlite3.connect(settings.DB_PATH, timeout=15, isolation_level=None, check_same_thread=False)
+    con = sqlite3.connect(sandbox.db_path(), timeout=15, isolation_level=None, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.execute("PRAGMA journal_mode = WAL")

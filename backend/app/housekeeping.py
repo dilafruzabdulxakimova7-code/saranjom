@@ -2,6 +2,8 @@
 import logging
 import threading
 
+from . import sandbox
+from .config import settings
 from .db import get_db
 from .utils import add_event, fmt_dt, notify, now_local
 
@@ -32,6 +34,8 @@ def _loop():
             n = expire_stale()
             if n:
                 log.info("Muddati o'tgan %d ta buyurtma bekor qilindi", n)
+            if settings.DEMO_SANDBOX:
+                sandbox.maintain()
         except Exception:  # noqa: BLE001
             log.exception("Housekeeping xatosi")
 

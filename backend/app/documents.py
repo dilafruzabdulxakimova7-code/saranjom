@@ -3,7 +3,7 @@ nomi tasodifiy; Supabase yoqilgan bo'lsa nusxa yopiq bucket'da saqlanadi (Render
 import logging
 import secrets
 
-from . import persist
+from . import persist, sandbox
 from .config import settings
 
 log = logging.getLogger("saranjom")
@@ -25,7 +25,12 @@ def sniff(data: bytes) -> str | None:
 
 
 def _path(name: str):
-    return settings.UPLOAD_DIR / "docs" / name
+    return sandbox.upload_dir() / "docs" / name
+
+
+def _cloud() -> bool:
+    """Bulut nusxasi: demo bazadagi fayllar bulutga yuklanmaydi va u yerdan o'qilmaydi."""
+    return persist.enabled() and not sandbox.active()
 
 
 def save(user_id: int, data: bytes, mime: str) -> str:
@@ -34,7 +39,7 @@ def save(user_id: int, data: bytes, mime: str) -> str:
     path = _path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
-    if persist.enabled():
+    if _cloud():
         try:
             persist.upload(f"docs/{name}", data, mime)
         except Exception:
@@ -47,7 +52,7 @@ def load(name: str) -> bytes | None:
     path = _path(name)
     if path.is_file():
         return path.read_bytes()
-    if not persist.enabled():
+    if not _cloud():
         return None
     data = persist.download(f"docs/{name}")
     if data is not None:
@@ -59,7 +64,7 @@ def load(name: str) -> bytes | None:
 def erase(names: list[str]) -> None:
     for name in names:
         _path(name).unlink(missing_ok=True)
-        if persist.enabled():
+        if _cloud():
             try:
                 persist.remove(f"docs/{name}")
             except Exception as e:  # noqa: BLE001 — bulutdan o'chirilmasa so'rov baribir bajariladi, logda qoladi

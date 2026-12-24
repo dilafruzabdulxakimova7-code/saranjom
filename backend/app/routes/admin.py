@@ -17,7 +17,7 @@ from ..config import settings
 from ..db import get_db, get_setting, one, rows
 from ..i18n import tr
 from ..schemas import (AreaIn, BlockIn, ComplaintResolveIn, ExtraIn, HideIn, RejectIn, RoleIn, ServiceIn, SettingsIn)
-from ..security import require, revoke_user_sessions, test_email_limiter
+from ..security import client_ip, require, revoke_user_sessions, test_email_limiter
 from ..utils import audit, fmt_dt, now_local, notify, ok, parse_body, path_int, q_int, q_str
 
 admin_only = require("admin")
@@ -325,7 +325,7 @@ async def settings_reset(request: Request):
 @admin_only
 async def system_view(request: Request):
     with get_db() as db:
-        return ok(site_settings.system_status(db))
+        return ok({**site_settings.system_status(db), "your_ip": client_ip(request)})      # joylashgandan keyin proksi sozlamasini tekshirish uchun
 
 
 @admin_only

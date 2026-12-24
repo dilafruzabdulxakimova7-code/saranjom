@@ -135,8 +135,9 @@ const group = async (page, g) => (await api(page, '/api/admin/settings/all')).gr
   const gu = await open(browser, null);
   const g = gu.page;
   await g.goto(`${BASE}/#/login`);
-  await g.waitForSelector('.demo-btn');
-  await g.locator('.demo-btn').nth(1).click();
+  await g.waitForSelector('.demo-acc');
+  await g.click('.demo-tab[data-role="cleaner"]');
+  await g.click('.demo-acc[data-email="nodira@saranjom.uz"]');
   const filled = await g.evaluate(() => [document.querySelector('input[name="login"]').value, document.querySelector('input[name="password"]').value, location.hash]);
   check('a demo account fills the email and password (does not sign in by itself)', filled[0] === 'nodira@saranjom.uz' && filled[1].length > 5 && filled[2].startsWith('#/login'), filled[0]);
   await g.click('form[data-form="login"] button[type="submit"]');

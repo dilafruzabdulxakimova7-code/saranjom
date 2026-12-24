@@ -31,6 +31,7 @@ RU: dict[str, str] = {
     "Bu telefon raqami bilan akkaunt mavjud": "Аккаунт с этим номером телефона уже существует",
     "Bu email bilan akkaunt mavjud": "Аккаунт с этим email уже существует",
     "Akkaunt bloklangan. Administrator bilan bog'laning": "Аккаунт заблокирован. Свяжитесь с администратором",
+    "Demo hisob uchun bu amal o'chirilgan": "Для демо-аккаунта это действие отключено",
     "O'zgartirish uchun maydon berilmagan": "Не указаны поля для изменения",
     "Joriy parol noto'g'ri": "Текущий пароль неверен",
     "Email yuborish sozlanmagan. Administrator bilan bog'laning": "Отправка email не настроена. Свяжитесь с администратором",

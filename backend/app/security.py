@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 
+from . import sandbox
 from .config import settings
 from .db import get_db, one
 from .i18n import tr
@@ -93,6 +94,8 @@ def create_session(db, user_id: int, role: str, request: Request | None = None, 
     db.execute("INSERT INTO sessions (id, user_id, ip, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)",
                (_jti_hash(jti), user_id, client_ip(request) if request else None, ua, expires.strftime("%Y-%m-%d %H:%M:%S")))
     payload = {"sub": str(user_id), "role": role, "jti": jti, "iat": now, "exp": expires}
+    if sandbox.active():
+        payload["dm"] = 1            # demo bazadagi sessiya: middleware shu belgi bo'yicha so'rovni demo bazaga yo'naltiradi
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -200,6 +203,13 @@ def client_ip(request: Request | None) -> str:
     peer = request.client.host if request.client else "?"
     hops = settings.TRUSTED_PROXY_HOPS
     if hops > 0:
+        # Chekka (Cloudflare) har so'rovda mijoz IP'sini o'zi yozadigan sarlavha: X-Forwarded-For oxirida mijoz emas, chekka
+        # serveri turishi mumkin (hamma foydalanuvchi bitta IP bo'lib qolib, kirish chegarasi hammani bloklaydi).
+        if settings.CLIENT_IP_HEADER:
+            try:
+                return str(ipaddress.ip_address((request.headers.get(settings.CLIENT_IP_HEADER) or "").strip()))
+            except ValueError:
+                pass
         parts = [x.strip() for x in (request.headers.get("x-forwarded-for") or "").split(",") if x.strip()]
         if len(parts) >= hops:
             try:

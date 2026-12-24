@@ -135,3 +135,24 @@ article.doc ul { padding-left: 20px; }
   body:has(#main .doc) .main { margin: 0 !important; padding: 0 !important; max-width: none !important; }
   article.doc { margin: 0 !important; max-width: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: none !important; }
 }
+
+/* ---------- kirish oynasidagi tayyor demo hisoblar ---------- */
+.demo-pick { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r); background: linear-gradient(160deg, var(--soft), var(--surface) 70%); }
+.demo-pick header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.demo-tag { padding: 3px 10px; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary); font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.demo-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--surface-2); }
+.demo-tab { min-height: 40px; padding: 6px 8px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; overflow-wrap: anywhere; }
+.demo-tab[aria-selected="true"] { background: var(--surface); color: var(--link); box-shadow: 0 2px 8px var(--logo-shadow); }
+.demo-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.demo-list[hidden] { display: none; }
+.demo-acc { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .15s; }
+.demo-acc:active { transform: scale(.97); }
+.demo-acc.on { border-color: var(--primary); box-shadow: 0 0 0 3px var(--soft); }
+.demo-acc b { display: block; font-size: .9rem; line-height: 1.2; overflow-wrap: anywhere; }
+.demo-acc small { display: block; margin-top: 2px; color: var(--muted); font-size: .76rem; line-height: 1.25; overflow-wrap: anywhere; }
+.demo-ava { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-weight: 800; }
+.demo-status { margin: 0; color: var(--on-soft); font-size: .86rem; font-weight: 600; }
+.demo-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin: 0; color: var(--muted); font-size: .8rem; }
+.demo-foot code { padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .demo-acc:hover { border-color: var(--primary); } .demo-tab:hover:not([aria-selected="true"]) { background: var(--soft); color: var(--on-soft); } }
+@media (max-width: 380px) { .demo-list { grid-template-columns: minmax(0, 1fr); } }

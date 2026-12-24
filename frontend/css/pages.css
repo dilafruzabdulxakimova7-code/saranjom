@@ -138,10 +138,6 @@
 .role-card input:checked + span { border-color: var(--primary); background: var(--soft); } .role-card input:checked + span b { color: var(--on-soft); } .role-card input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
 .btn.passkey { background: var(--navy); border-color: var(--navy); color: var(--on-navy); } .btn.passkey .ic { color: var(--primary); }
 .secure-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--muted); font-size: .8rem; } .secure-note .ic { flex: none; margin-top: 1px; }
-.demo-box { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border); } .demo-box h3 { margin: 0 0 2px; }
-.demo-grid { display: grid; gap: 8px; margin-top: 10px; } .demo-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, transform .15s; }
-.demo-btn:active { transform: scale(.98); } .demo-btn .ic { color: var(--primary); flex: none; } .demo-btn b { display: block; } .demo-btn small { overflow-wrap: anywhere; }
-@media (hover: hover) and (pointer: fine) { .demo-btn:hover { border-color: var(--primary); } }
 @media (min-width: 900px) {
   .auth-shell { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: 660px; }
   .auth-side { min-height: 0; } .auth-over { padding: 34px; } .auth-points { display: grid; } .auth-stats { display: flex; }

@@ -128,3 +128,11 @@ Qoidalar server tomonida majburlanadi (frontend yashirgani yetarli emas): texnik
 
 Bu bo‘lim lokal testlar bilan tekshirilgan (`backend/tests/test_locations.py`, `test_billing.py`, `test_contracts.py`); mustaqil penetratsiya sinovi o‘tkazilmagan.
 
+## Demo qum maydoni va mijoz IP’si (2026-12-24)
+| Yuza | Himoya | Tekshiruv |
+|---|---|---|
+| Ochiq parolli demo hisoblar productionda | Alohida demo baza; sessiya tokenidagi imzolangan `dm` belgisi so‘rovni demo bazaga yo‘naltiradi; asosiy bazada demo hisob yaratilmaydi | `tests/test_sandbox.py`: demo admin haqiqiy foydalanuvchilarni ko‘rmaydi, demo buyurtma asosiy bazaga yozilmaydi |
+| Demo hisobni buzish | Parol almashtirish va akkauntni o‘chirish demo hisobga taqiqlangan (403); baza vaqti-vaqti bilan tiklanadi | testda |
+| Demo bazadan tashqariga chiqish | Email yuborilmaydi, fayl bulutga yuklanmaydi, test karta faqat demo bazada | testda |
+| Demo kirish orqali tizimni charchatish | IP bo‘yicha daqiqasiga 60 ta; demo kirish haqiqiy foydalanuvchilarning urinish hisobiga ta’sir qilmaydi | testda |
+| Hamma foydalanuvchi bitta IP bo‘lib qolishi (Cloudflare chekkasi) | `CLIENT_IP_HEADER` chekka yozgan sarlavhadan oladi; Sozlamalar → Tizim’da «Sizning IP» ko‘rinadi | testda; jonli tekshiruv: Unknown (joylagandan keyin) |

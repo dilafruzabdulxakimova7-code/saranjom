@@ -58,10 +58,12 @@ Demo joylashuv 3 daqiqadan keyin “signal yo‘q” bo‘lib ko‘rinadi (haqiq
 
 Xavfsizlik savollari uchun: `docs/SECURITY_AUDIT.md`. Nima tayyor emasligi: `docs/KNOWN_ISSUES.md`.
 
-## Jonli saytda demo hisoblar (DEMO_PASSWORD)
+## Jonli saytda demo hisoblar (qum maydoni)
 
-Jonli sayt (`APP_ENV=production`) paroli ochiq `Saranjom-2026` bo'lgan demo hisoblarni avtomatik bloklaydi. Ularni internetda ishlatish uchun
-Render → Environment'ga **`DEMO_PASSWORD`** qo'shing (kamida 12 belgi, katta va kichik harf, raqam; `Saranjom-2026` bo'lmasin) va xizmatni qayta ishga tushiring.
-Server ishga tushganda barcha demo hisoblarning paroli shunga almashtiriladi va "Ochiq demo paroli" sababli bloklanganlari ochiladi.
-Emaillar o'sha (`admin@saranjom.uz`, `malika@saranjom.uz`, ...), parol hammasi uchun bitta. Parolni chatga yoki repoga yozmang.
-Demo admin ham shu parol bilan kiradi: parolni bilgan odam admin bo'la oladi. Haqiqiy mijozlar kelishidan oldin `DEMO_PASSWORD` ni o'chiring va demo hisoblarni bloklang.
+Jonli saytda `DEMO_MODE=1` bo‘lsa, kirish oynasida tayyor demo hisoblar chiqadi (Mijoz / Tozalovchi / Administrator tablari). Hisobni bossangiz email va parol maydonlarga yoziladi, «Kirish»ni bossangiz kirib ketasiz. Hech qanday qo‘shimcha sozlama (parol, bloklashni ochish) kerak emas.
+
+**Xavfsizlik:** demo parol ochiq (`Saranjom-2026`), shuning uchun demo hisoblar asosiy bazada emas, **alohida demo bazada** yashaydi. Demo bilan kirgan odam (administrator ham) faqat demo ma’lumotni ko‘radi va o‘zgartiradi; haqiqiy foydalanuvchilar, buyurtmalar va sozlamalar unga ko‘rinmaydi. Demo bazadan email yuborilmaydi, fayllar bulutga yuklanmaydi, test karta ishlaydi. Demo hisobning parolini o‘zgartirib yoki o‘chirib bo‘lmaydi.
+
+Baza server yonganda toza holatda yaratiladi va hech kim ishlamayotgan paytda har `DEMO_RESET_HOURS` (standart 6) soatda yangilanadi: tasodifan buzilgan demo o‘zi tuzaladi. Yangilanganda eski demo sessiyalar yopiladi (qayta kirish kerak).
+
+Haqiqiy mijozlar kelganda demo sayt bilan aralashmaydi, shuning uchun `DEMO_MODE=1` ni qoldirish xavfsiz. Faqat demo kerak bo‘lmasa `DEMO_MODE=0` qo‘ying.

@@ -10,16 +10,15 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from .. import channels
-from .. import documents
-from ..config import settings
+from .. import channels, demo, documents, sandbox
+from ..config import PUBLISHED_DEMO_PASSWORD, settings
 from ..db import get_db, one, rows, get_setting
 from ..i18n import tr
 from ..schemas import (DeleteAccountIn, ForgotIn, LoginIn, PasswordIn, ProfileIn, RegisterIn, ResetIn)
-from ..security import (account_limiter, burn_time, check_password, clear_auth_cookie, client_ip, code_limiter, create_session, current_user_or_none,
+from ..security import (account_limiter, burn_time, check_password, clear_auth_cookie, client_ip, code_limiter, create_session, current_user_or_none, RateLimiter,
                         forgot_limiter, hash_code, hash_password, login_limiter, new_code, normalize_phone, password_problem,
                         register_limiter, require, resend_limiter, revoke_user_sessions, set_auth_cookie, verify_password)
-from ..utils import audit, notify_admins, ok, parse_body, path_int
+from ..utils import audit, notify_admins, now_local, ok, parse_body, path_int
 
 BAD_LOGIN = "Email/telefon yoki parol noto'g'ri"
 
@@ -43,6 +42,12 @@ def _login_response(db, user: dict, request: Request, status: int = 200, remembe
     set_auth_cookie(resp, token, persistent=remember)
     resp.set_cookie("lang", user["lang"], max_age=365 * 86400, samesite="lax", path="/")
     return resp
+
+
+def _not_for_demo(user: dict) -> None:
+    """Demo hisob hammaga ochiq: parolini o'zgartirish yoki o'chirish boshqalarning demosini buzadi."""
+    if user["is_demo"]:
+        raise HTTPException(403, tr("Demo hisob uchun bu amal o'chirilgan"))
 
 
 FIELDS = "id, full_name, email, phone, role, lang, is_active, email_verified, is_demo, created_at"
@@ -128,13 +133,40 @@ async def register(request: Request):
         raise HTTPException(409, tr("Bu email bilan akkaunt mavjud"))
 
 
+demo_limiter = RateLimiter(60, 60)          # demo kirish (parol ochiq): faqat tizimni charchatib qo'yishdan saqlaydi
+
+
+def _demo_login(request: Request, data: LoginIn, ip: str) -> JSONResponse | None:
+    """Productionda: demo email + ochiq demo parol → demo bazada (qum maydoni) sessiya. Haqiqiy bazaga tegmaydi va
+    haqiqiy foydalanuvchilarning kirish urinishlari hisobiga ta'sir qilmaydi. Mos kelmasa None — oddiy kirish."""
+    ident = data.login.strip().lower()
+    if not (settings.DEMO_SANDBOX and ident in demo.EMAILS and data.password == PUBLISHED_DEMO_PASSWORD):
+        return None
+    if not demo_limiter.hit(ip):
+        raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
+    from scripts import seed
+    with sandbox.enter():
+        with get_db(immediate=True) as db:
+            row = one(db.execute(f"SELECT {FIELDS} FROM users WHERE email = ? AND is_demo = 1 AND deleted_at IS NULL", (ident,)))
+            if not row:
+                return None
+            seed.refresh_live(db, now_local())          # jonli kuzatuv doim "hozir yo'lda" holatida
+        with get_db() as db:
+            resp = _login_response(db, row, request, remember=data.remember)
+    sandbox.touch()
+    return resp
+
+
 async def login(request: Request):
     ip = client_ip(request)
+    data = await parse_body(request, LoginIn)
+    demo_resp = _demo_login(request, data, ip)
+    if demo_resp:
+        return demo_resp
     # IP bo'yicha faqat MUVAFFAQIYATSIZ urinishlar sanaladi va muvaffaqiyatli kirish hisobni tiklamaydi:
     # aks holda o'z akkaunti bilan kirib turgan hujumchi boshqa akkauntlarni cheksiz "sepib" ko'rishi mumkin edi.
     if login_limiter.blocked(ip):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
-    data = await parse_body(request, LoginIn)
     ident = data.login.strip().lower()
     phone = normalize_phone(data.login) if "@" not in data.login else None
     with get_db() as db:
@@ -217,6 +249,7 @@ async def update_profile(request: Request):
 @require()
 async def change_password(request: Request):
     user = request.state.user
+    _not_for_demo(user)
     data = await parse_body(request, PasswordIn)
     await check_password(user["id"], data.current)
     with get_db() as db:
@@ -306,6 +339,7 @@ async def reset(request: Request):
 @require()
 async def delete_account(request: Request):
     user = request.state.user
+    _not_for_demo(user)
     data = await parse_body(request, DeleteAccountIn)
     await check_password(user["id"], data.password)
     with get_db(immediate=True) as db:

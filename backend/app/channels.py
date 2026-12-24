@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 from email.message import EmailMessage
 
+from . import sandbox
 from .config import settings
 
 log = logging.getLogger("saranjom.channels")
@@ -45,7 +46,7 @@ def _smtp(to: str, subject: str, body: str) -> None:
 
 def send_email(to: str, subject: str, body: str) -> bool:
     """True — provayderga topshirildi. Sozlanmagan yoki xato bo'lsa False (asosiy amal buzilmaydi)."""
-    if not settings.email_enabled:
+    if not settings.email_enabled or sandbox.active():       # demo bazadan haqiqiy xat ketmaydi
         return False
     try:
         if settings.EMAIL_RELAY_URL:

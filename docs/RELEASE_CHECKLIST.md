@@ -20,12 +20,13 @@ Admin panelida **Sozlamalar → Tizim va xavfsizlik** sahifasi quyidagi punktlar
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Supabase | `service_role` kaliti **faqat** Render’da, frontendga chiqmaydi |
 | `EMAIL_RELAY_URL`, `EMAIL_RELAY_TOKEN` | Gmail Apps Script | Parolni tiklash va ro‘yxatdan o‘tish kodi uchun |
 | `REQUIRE_EMAIL_CODE` | `auto` | Xat yetib bormasa hech kim ro‘yxatdan o‘ta olmaydi — shunda `0` (va O-02 xavfini bilib qo‘yasiz) |
-| `TRUSTED_PROXY_HOPS` | `1` | **Taxmin** — 7-bandga qarang |
+| `TRUSTED_PROXY_HOPS` | `1` | `CLIENT_IP_HEADER=cf-connecting-ip` bilan birga; joylagandan keyin «Sizning IP»ni tekshiring (2-bo‘lim) |
 
 ## 2. Birinchi ishga tushgandan keyin
 - [ ] `https://<manzil>/api/health` → `"ok"` va `"storage": "supabase"`.
 - [ ] Admin bilan kiring → **Sozlamalar → Tizim va xavfsizlik**: hamma qator yashil yoki sababi tushunarli.
-- [ ] Demo hisoblar (`@saranjom.uz`) bloklangan/yo‘qligini **Foydalanuvchilar** sahifasida tekshiring (`SEED_DEMO=0` bo‘lsa yaratilmaydi; avval yaratilgan bo‘lsa bloklang).
+- [ ] Demo hisoblar (`@saranjom.uz`) **Foydalanuvchilar** sahifasida ko‘rinmasligi kerak: ular alohida demo bazada. Kirish oynasida demo tablari chiqishini va `admin@saranjom.uz` bilan kirganda faqat demo ma’lumot ko‘rinishini tekshiring.
+- [ ] **Sozlamalar → Tizim**: «Proksi ortidagi IP» qatorida «Sizning IP» sizning haqiqiy IP’ingiz bo‘lsin (Cloudflare yoki Render serveri emas). Boshqa bo‘lsa `CLIENT_IP_HEADER` / `TRUSTED_PROXY_HOPS` ni to‘g‘rilang, aks holda hamma foydalanuvchi bitta IP bo‘lib ko‘rinib, kirish chegarasi hammani birdan bloklaydi.
 - [ ] **Test xat yuborish** tugmasi (Tizim sahifasida) — o‘z emailingizga xat kelishi kerak.
 - [ ] **Zaxirani hozir saqlash** tugmasi — Supabase’da `db/app.db` yangilanishi kerak.
 - [ ] Render qayta ishga tushganda (Manual Deploy → Restart) ma’lumotlar qolishini tekshiring.

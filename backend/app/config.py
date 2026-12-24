@@ -30,7 +30,8 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 
-# README'da ochiq yozilgan lokal demo paroli. Productionda bu parolli demo hisob ishlamaydi.
+# README va kirish sahifasida ochiq yozilgan demo paroli. Productionda u faqat alohida demo bazada (qum maydoni, app/sandbox.py) ishlaydi:
+# asosiy bazadagi hisob bu parol bilan bloklanadi.
 PUBLISHED_DEMO_PASSWORD = "Saranjom-2026"
 
 
@@ -52,6 +53,12 @@ class Settings:
 
     # Kirish sahifasida tayyor demo hisoblarni ko'rsatish (haqiqiy ishga tushirishda false)
     DEMO_MODE: bool = _bool("DEMO_MODE", False)
+    # Productionda demo hisoblar asosiy bazada EMAS, alohida demo bazada yashaydi: hamma biladigan parol bilan kirgan odam
+    # haqiqiy ma'lumotni ko'ra olmaydi va buzolmaydi. Demo rejim productionda faqat shu bilan yoqiladi.
+    DEMO_SANDBOX: bool = _bool("DEMO_SANDBOX", ENV == "production" and DEMO_MODE)
+    DEMO_DB_PATH: Path = Path(os.getenv("DEMO_DB_PATH", DATA_DIR / "demo" / "demo.db"))
+    DEMO_UPLOAD_DIR: Path = Path(os.getenv("DEMO_UPLOAD_DIR", DATA_DIR / "demo" / "uploads"))
+    DEMO_RESET_HOURS: float = float(os.getenv("DEMO_RESET_HOURS", "6") or 6)
     # Shu emaillar (vergul bilan) ro'yxatdan o'tganda yoki ishga tushganda admin bo'ladi
     ADMIN_EMAILS: set = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 
@@ -65,6 +72,8 @@ class Settings:
     # O'zimizning proksi (Render, nginx...) soni. 0 — X-Forwarded-For'ga umuman ishonilmaydi (to'g'ridan-to'g'ri ulanish).
     # N > 0 bo'lsa, IP sifatida sarlavhaning O'NGDAN N-yozuvi olinadi: uni mijoz soxtalashtira olmaydi.
     TRUSTED_PROXY_HOPS: int = max(0, min(5, int(os.getenv("TRUSTED_PROXY_HOPS", "0") or 0)))
+    # Chekka (Cloudflare) mijoz IP'sini o'zi yozib qo'yadigan sarlavha, masalan "cf-connecting-ip". Faqat TRUSTED_PROXY_HOPS > 0 bo'lsa ishlatiladi.
+    CLIENT_IP_HEADER: str = os.getenv("CLIENT_IP_HEADER", "").strip().lower()
     MAX_IMAGE_MB: int = 8
     LOGIN_ATTEMPTS: int = 8
     LOGIN_WINDOW_SEC: int = 300
@@ -101,8 +110,8 @@ class Settings:
 
     @property
     def demo_login(self) -> bool:
-        """Kirish sahifasidagi tayyor demo tugmalar: faqat lokalda."""
-        return self.DEMO_MODE and self.ENV != "production"
+        """Kirish sahifasidagi tayyor demo hisoblar: lokalda va productionda faqat qum maydoni bilan."""
+        return self.DEMO_MODE and (self.ENV != "production" or self.DEMO_SANDBOX)
 
     @property
     def email_code_required(self) -> bool:

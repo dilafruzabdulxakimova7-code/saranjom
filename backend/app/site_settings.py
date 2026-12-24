@@ -163,10 +163,10 @@ def system_status(db) -> dict:
     host = urlsplit(settings.PUBLIC_URL).hostname or ""
     return {
         "env": settings.ENV, "version": (os.getenv("RENDER_GIT_COMMIT", "")[:7] or "dev"), "python": platform.python_version(),
-        "demo_mode": settings.DEMO_MODE, "payment_test_mode": settings.PAYMENT_TEST_MODE, "https": settings.PUBLIC_URL.startswith("https://"), "public_url": settings.PUBLIC_URL, "passkey_host": host,
+        "demo_mode": settings.DEMO_MODE, "demo_sandbox": settings.DEMO_SANDBOX, "payment_test_mode": settings.PAYMENT_TEST_MODE, "https": settings.PUBLIC_URL.startswith("https://"), "public_url": settings.PUBLIC_URL, "passkey_host": host,
         "email": {"configured": settings.email_enabled, "channel": "relay" if settings.EMAIL_RELAY_URL else "smtp" if settings.SMTP_HOST else None, "code_required": settings.email_code_required},
         "persistence": {"enabled": persist.enabled(), "last_ok": persist._state.get("last_ok"), "last_error": persist._state.get("last_error")},
-        "security": {"cookie_secure": settings.COOKIE_SECURE, "trusted_proxy_hops": settings.TRUSTED_PROXY_HOPS, "session_hours": settings.TOKEN_TTL_HOURS, "short_session_hours": settings.SHORT_SESSION_HOURS, "login_attempts": settings.LOGIN_ATTEMPTS, "login_window_sec": settings.LOGIN_WINDOW_SEC, "max_image_mb": settings.MAX_IMAGE_MB},
+        "security": {"cookie_secure": settings.COOKIE_SECURE, "trusted_proxy_hops": settings.TRUSTED_PROXY_HOPS, "client_ip_header": settings.CLIENT_IP_HEADER, "session_hours": settings.TOKEN_TTL_HOURS, "short_session_hours": settings.SHORT_SESSION_HOURS, "login_attempts": settings.LOGIN_ATTEMPTS, "login_window_sec": settings.LOGIN_WINDOW_SEC, "max_image_mb": settings.MAX_IMAGE_MB},
         "db_size_kb": size, "uptime_s": int(time.time() - STARTED),
         "counts": {"users": count("SELECT COUNT(*) FROM users WHERE deleted_at IS NULL"), "bookings": count("SELECT COUNT(*) FROM bookings"),
                    "cleaners": count("SELECT COUNT(*) FROM cleaner_profiles WHERE status = 'approved'"), "applications": count("SELECT COUNT(*) FROM cleaner_profiles WHERE status = 'pending'"),

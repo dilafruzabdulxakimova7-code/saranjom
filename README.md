@@ -27,7 +27,7 @@ python -m pytest -q                                       # testlar
 ```
 Demo hisoblar (parol hammasiga: `Saranjom-2026`): `admin@saranjom.uz`, `malika@saranjom.uz` va `aziz@saranjom.uz` (mijozlar), `nodira@saranjom.uz` va `gulnora@saranjom.uz` (tozalovchilar), `dilnoza@saranjom.uz` (ariza kutmoqda). Qolgan demo hisoblar (`jasur@`, `elena@`, `john@`, `sardor@`, `marina@`) va sinash ssenariysi: `docs/DEMO_GUIDE.md` yoki saytdagi **Qo‘llanma** (`/demo`).
 
-Bu parol **faqat lokal** uchun. `APP_ENV=production` bo'lsa, shu parolli demo hisoblar server yonishida bloklanadi, tayyor demo tugmalari ko'rinmaydi.
+Parol ochiq, shuning uchun jonli saytda (`APP_ENV=production`, `DEMO_MODE=1`) demo hisoblar asosiy bazada emas, **alohida demo bazada** (qum maydoni) ishlaydi: haqiqiy ma'lumotga yetib bo'lmaydi. Kirish oynasida tayyor hisoblar ko'rinadi. Asosiy bazadagi shu parolli hisoblar bloklanadi.
 
 ## Joylash: GitHub → Supabase → Render
 1. **GitHub:** kodni repoga push qiling (`.env` hech qachon yuklanmaydi — `.gitignore` himoya qiladi).

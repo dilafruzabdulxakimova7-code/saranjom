@@ -231,12 +231,12 @@ def refresh_live(db, now) -> None:
                (bid, ids["sardor@saranjom.uz"], *point, lat, lng))
 
 
-def seed(reset: bool = False) -> None:
+def seed(reset: bool = False, password: str | None = None) -> None:
     if reset:
         for ext in ("", "-wal", "-shm"):
             Path(str(settings.DB_PATH) + ext).unlink(missing_ok=True)
     init_db()
-    password = os.getenv("SEED_PASSWORD") or PUBLISHED_DEMO_PASSWORD
+    password = password or os.getenv("SEED_PASSWORD") or PUBLISHED_DEMO_PASSWORD
     pw = hash_password(password)
     now = now_local()
     with get_db(immediate=True) as db:

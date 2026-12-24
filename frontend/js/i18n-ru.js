@@ -1167,5 +1167,20 @@ export const RU = {
   "Onlayn to'langan ish: ulushingiz": "Онлайн-заказ: ваша доля",
   "Naqd ish: platforma komissiyasi": "Наличный заказ: комиссия платформы",
   "O'tkazma": "Перевод",
-  "Tozalovchi yo'lga chiqdi": "Уборщик выехал"
+  "Tozalovchi yo'lga chiqdi": "Уборщик выехал",
+  "Ariza tasdiqlanishini kutmoqda": "Заявка ждёт подтверждения",
+  "Hamma bo'lim va sozlamalar": "Все разделы и настройки",
+  "Hisobni tanlang: email va parol o'zi yoziladi": "Выберите аккаунт: email и пароль заполнятся сами",
+  "Ish jarayoni va suratlar": "Ход работы и фотографии",
+  "Jadval va daromad": "Расписание и доход",
+  "Joylashuvni ulashish": "Передача местоположения",
+  "Onlayn to'lov va qaytarish": "Онлайн-оплата и возврат",
+  "Parol hammasiga bir xil": "Пароль у всех одинаковый",
+  "Rus tilidagi kabinet": "Кабинет на русском языке",
+  "Sayt qanday ishlaydi": "Как работает сайт",
+  "Shartnoma imzolash": "Подписание договора",
+  "Tarix va hozirgi ish": "История и текущая работа",
+  "{name} tanlandi. Endi «Kirish» tugmasini bosing": "Выбран аккаунт: {name}. Теперь нажмите «Войти»",
+  "Sizning IP": "Ваш IP",
+  "Yoqilgan: demo hisoblar alohida bazada, haqiqiy ma'lumotga tegmaydi": "Включён: демо-аккаунты в отдельной базе, реальных данных не касаются"
 };

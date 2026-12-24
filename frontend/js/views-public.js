@@ -47,35 +47,55 @@ async function authPage(inner, { role = 'customer', photos = ['home-bright', 'te
     <aside class="auth-side"><div class="auth-photo a">${photo(photos[0], '', { sizes: '(min-width: 900px) 46vw, 100vw', eager: true })}</div><div class="auth-photo b">${photo(photos[1], '', { sizes: '(min-width: 900px) 46vw, 100vw' })}</div>
       <div class="auth-over"><a href="#/" class="auth-logo" aria-label="SARANJOM">${logo(44)}<span>SARANJOM</span></a>
         <div class="auth-copy">${side('customer')}${side('cleaner')}
-          <div class="auth-stats"><span><b>${st.completed}</b> ${t('buyurtma bajarildi')}</span>${st.rating ? html`<span><b>${st.rating} ★</b> ${t("o'rtacha baho")}</span>` : ''}<span><b>${st.cleaners}</b> ${t('tozalovchi')}</span></div></div></div></aside>
+          <div class="auth-stats">${st.completed ? html`<span><b>${st.completed}</b> ${t('buyurtma bajarildi')}</span>` : ''}${st.rating ? html`<span><b>${st.rating} ★</b> ${t("o'rtacha baho")}</span>` : ''}${st.cleaners ? html`<span><b>${st.cleaners}</b> ${t('tozalovchi')}</span>` : ''}</div></div></div></aside>
     <div class="auth">${inner}</div></div>`;
+}
+
+// Kirish sahifasidagi tayyor demo hisoblar: ro'yxat serverdan keladi (/api/catalog → demo), izohlar tarjima qilinadi
+const DEMO_HINT = {
+  'malika@saranjom.uz': () => t('Tarix va hozirgi ish'), 'jasur@saranjom.uz': () => t('Xaritada kuzatish'), 'aziz@saranjom.uz': () => t('Rus tilidagi kabinet'),
+  'elena@saranjom.uz': () => t("Onlayn to'lov va qaytarish"), 'john@saranjom.uz': () => t('Ingliz tilidagi kabinet'),
+  'nodira@saranjom.uz': () => t('Ish jarayoni va suratlar'), 'sardor@saranjom.uz': () => t('Joylashuvni ulashish'), 'gulnora@saranjom.uz': () => t('Jadval va daromad'),
+  'marina@saranjom.uz': () => t('Shartnoma imzolash'), 'dilnoza@saranjom.uz': () => t('Ariza tasdiqlanishini kutmoqda'), 'admin@saranjom.uz': () => t("Hamma bo'lim va sozlamalar"),
+};
+const DEMO_ROLES = [['customer', 'Mijoz'], ['cleaner', 'Tozalovchi'], ['admin', 'Administrator']];
+
+function demoPicker(demo, selected) {
+  const first = (selected && demo.accounts.find((a) => a.email === selected)?.role) || 'customer';
+  return html`<section class="demo-pick" aria-label="${t('Sinov uchun tayyor hisoblar')}" data-password="${demo.password}">
+    <header><span class="demo-tag">${t('demo')}</span><b>${t('Sinov uchun tayyor hisoblar')}</b></header>
+    <div class="demo-tabs" role="tablist">${DEMO_ROLES.map(([r, label]) => html`<button type="button" role="tab" class="demo-tab" data-act="demo-tab" data-role="${r}" aria-selected="${r === first}">${t(label)}</button>`)}</div>
+    ${DEMO_ROLES.map(([r]) => html`<div class="demo-list" role="tabpanel" data-role="${r}" ${r === first ? '' : 'hidden'}>${demo.accounts.filter((a) => a.role === r).map((a) => html`
+      <button type="button" class="demo-acc" data-act="demo-fill" data-email="${a.email}" data-name="${a.name}"><span class="demo-ava" aria-hidden="true">${a.name[0]}</span><span><b>${a.name}</b><small>${DEMO_HINT[a.email]?.() || a.email}</small></span></button>`)}</div>`)}
+    <p class="demo-status" role="status" aria-live="polite">${t("Hisobni tanlang: email va parol o'zi yoziladi")}</p>
+    <p class="demo-foot"><span>${t('Parol hammasiga bir xil')}: <code>${demo.password}</code></span><a class="more" href="#/demo">${t("Sayt qanday ishlaydi")} →</a></p></section>`;
 }
 
 async function login({ query }) {
   const cat = await loadCatalog();
-  const preset = cat.demo ? query.get('demo') : null;                 // qo'llanmadagi "Kirish" tugmasi: maydonlarni to'ldirib beradi
-  const demoRoles = [['malika@saranjom.uz', 'Mijoz', 'user'], ['nodira@saranjom.uz', 'Tozalovchi', 'award'], ['admin@saranjom.uz', 'Administrator', 'shield']];
+  const demo = cat.demo || null;
+  const preset = demo ? query.get('demo') : null;                     // qo'llanmadagi "Kirish" tugmasi: maydonlarni to'ldirib beradi
+  const passkey = passkeySupported() ? html`<button type="button" class="btn passkey ${demo ? '' : 'lg'}" data-act="passkey-login">${icon('key')} ${t('Passkey bilan kirish')}</button>
+        <small class="hint center">${t('Barmoq izi, yuz yoki qurilma PIN kodi')}</small>` : '';
   return {
     title: t('Kirish'),
     mount: (root) => {
       const form = root.querySelector('form[data-form="login"]');
-      if (preset && /^[a-z]+@saranjom\.uz$/.test(preset)) { form.elements.login.value = preset; form.elements.password.value = 'Saranjom-2026'; form.querySelector('button[type="submit"]').focus(); }
+      const btn = preset && root.querySelector(`.demo-acc[data-email="${CSS.escape(preset)}"]`);
+      if (btn) { fillDemo(btn, false); form.querySelector('button[type="submit"]').focus(); }
     },
     html: await authPage(html`<form data-form="login" class="form">
       <div><h1>${t('Kirish')}</h1><p class="muted">${t('Hisobingizga kiring va buyurtmalaringizni boshqaring')}</p></div>
-      ${passkeySupported() ? html`<button type="button" class="btn passkey lg" data-act="passkey-login">${icon('key')} ${t('Passkey bilan kirish')}</button>
-        <small class="hint center">${t('Barmoq izi, yuz yoki qurilma PIN kodi')}</small><div class="or"><span>${t('yoki parol bilan')}</span></div>` : ''}
+      ${demo ? demoPicker(demo, preset) : html`${passkey}${passkey ? html`<div class="or"><span>${t('yoki parol bilan')}</span></div>` : ''}`}
       ${field(t('Email yoki telefon'), html`<input name="login" required autocomplete="username" placeholder="email@example.com / +998 90 123 45 67">`)}
       ${field(t('Parol'), pwInput('password', 'current-password'))}
       <div class="row between wrap"><label class="check"><input type="checkbox" name="remember" checked> <span>${t('Meni eslab qol')}</span></label><a class="more" href="#/forgot">${t('Parolni unutdingizmi?')}</a></div>
       <p class="form-err" role="alert" hidden></p>
       <button class="btn lg" type="submit">${t('Kirish')}</button>
+      ${demo && passkey ? html`<div class="or"><span>${t('yoki')}</span></div>${passkey}` : ''}
       <p class="center">${t("Akkauntingiz yo'qmi?")} <a href="#/register">${t("Ro'yxatdan o'tish")}</a></p>
       <p class="secure-note">${icon('lock', 15)} ${t("Parollar xeshlanadi. Barmoq izi yoki yuz (passkey) bilan parolsiz kirish mumkin.")}</p>
-    </form>
-    ${cat.demo ? html`<div class="demo-box"><h3>${t('Sinov uchun tayyor hisoblar')}</h3><p class="muted">${t("Parol hammasiga bir xil: Saranjom-2026")}</p>
-      <p class="demo-hint muted">${t("Tanlang — email va parol maydonlarga yoziladi, keyin «Kirish» tugmasini bosing")}</p>
-      <p><a class="more" href="#/demo">${t("Barcha demo hisoblar va sayt qanday ishlashi")} →</a></p><div class="demo-grid">${demoRoles.map(([e, r, ic]) => html`<button type="button" class="demo-btn" data-act="demo-fill" data-email="${e}">${icon(ic, 20)}<span><b>${t(r)}</b><small>${e}</small></span></button>`)}</div></div>` : ''}`),
+    </form>`),
   };
 }
 async function afterAuth() {
@@ -99,15 +119,25 @@ act['passkey-login'] = async (el) => {
     else toast(passkeyError(e), 'bad');
   } finally { el.disabled = false; }
 };
-act['demo-fill'] = (el) => {
+/** Tanlangan demo hisobning email va parolini maydonlarga yozadi; «Kirish» tugmasiga e'tibor tortadi. */
+function fillDemo(el, announce = true) {
   const form = document.querySelector('form[data-form="login"]');
+  const pick = el.closest('.demo-pick');
   form.elements.login.value = el.dataset.email;
-  form.elements.password.value = 'Saranjom-2026';
-  document.querySelectorAll('.demo-btn').forEach((b) => b.classList.toggle('filled', b === el));
-  const submit = form.querySelector('button[type="submit"]');
-  submit.classList.remove('nudge'); void submit.offsetWidth; submit.classList.add('nudge');          // tugmaga e'tibor tortiladi
-  submit.focus();
-  toast(t('Maydonlar to\'ldirildi'));
+  form.elements.password.value = pick.dataset.password;
+  pick.querySelectorAll('.demo-acc').forEach((b) => b.classList.toggle('on', b === el));
+  pick.querySelector('.demo-status').textContent = t('{name} tanlandi. Endi «Kirish» tugmasini bosing', { name: el.dataset.name });
+  if (announce) {
+    const submit = form.querySelector('button[type="submit"]');
+    submit.classList.remove('nudge'); void submit.offsetWidth; submit.classList.add('nudge');          // tugmaga e'tibor tortiladi
+    submit.focus({ preventScroll: false });
+  }
+}
+act['demo-fill'] = (el) => fillDemo(el);
+act['demo-tab'] = (el) => {
+  const pick = el.closest('.demo-pick');
+  pick.querySelectorAll('.demo-tab').forEach((b) => b.setAttribute('aria-selected', String(b === el)));
+  pick.querySelectorAll('.demo-list').forEach((l) => { l.hidden = l.dataset.role !== el.dataset.role; });
 };
 
 async function register({ query }) {

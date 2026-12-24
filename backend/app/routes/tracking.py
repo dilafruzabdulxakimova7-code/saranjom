@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.routing import Route
 
-from .. import geo
+from .. import geo, sandbox
 from ..config import settings
 from ..db import get_db, get_setting, one, rows
 from ..i18n import tr
@@ -73,7 +73,7 @@ async def share_location(request: Request):
     if not location_limiter.hit(f"u{user['id']}"):
         raise HTTPException(429, tr("Juda ko'p urinish. Keyinroq qayta urinib ko'ring"))
     data = await parse_body(request, LocationIn)
-    if data.demo and not settings.DEMO_MODE:
+    if data.demo and not sandbox.demo_tools():
         raise HTTPException(403, tr("Namoyish rejimi o'chirilgan"))
     with get_db(immediate=True) as db:
         b = get_visible(db, path_int(request), user)

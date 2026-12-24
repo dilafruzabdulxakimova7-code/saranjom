@@ -7,7 +7,7 @@ from starlette.routing import Route
 
 from ..db import PUBLIC_SETTINGS, get_db, get_setting, one, rows
 from ..i18n import tr
-from .. import geo, site_settings
+from .. import demo, geo, sandbox, site_settings
 from ..levels import level_for
 from ..pricing import LIMITS, compute_quote
 from ..schemas import ContactIn, QuoteIn
@@ -55,7 +55,7 @@ async def catalog(request: Request):
         }
     from ..config import settings
     return ok({"services": services, "extras": extras, "areas": areas, "settings": sett, "limits": LIMITS, "stats": stats,
-               "payments": {"test_card": settings.PAYMENT_TEST_MODE}, "demo": settings.demo_login})
+               "payments": {"test_card": sandbox.payment_test_mode()}, "demo": demo.public() if settings.demo_login else False})
 
 
 async def legal_text(request: Request):
