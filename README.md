@@ -59,5 +59,5 @@ Parol ochiq, shuning uchun jonli saytda (`APP_ENV=production`, `DEMO_MODE=1`) de
 backend/app/   config, db, security, pricing, persist (Supabase zaxira), usersync, routes/{auth,public,bookings,account,admin,tracking,billing,contracts}
 backend/tests/ avtomatik testlar
 backend/scripts/ seed.py, create_admin.py, supabase_users.sql, gmail_relay.gs
-frontend/      index.html, css/, js/ (views-*.js, i18n-ru.js), sw.js, manifest
+frontend/      index.html, css/, js/ (views-*.js bo'limlari kerak bo'lganda yuklanadi; i18n-*.js faqat tanlangan til), sw.js, manifest
 ```

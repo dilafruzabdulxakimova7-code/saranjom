@@ -161,7 +161,7 @@ export const profileForms = {
 forms.profile = async (form) => {
   const d = formData(form);
   const r = await patch('/api/account/profile', { full_name: d.full_name, phone: d.phone, lang: d.lang });
-  state.user = r.user; setLang(d.lang); toast(t('Saqlandi')); refresh();
+  state.user = r.user; await setLang(d.lang); toast(t('Saqlandi')); refresh();
 };
 forms.password = async (form) => {
   const d = formData(form);

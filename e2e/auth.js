@@ -131,6 +131,7 @@ const code = async (s) => ((await s.page.locator('.info-box, #reset-note').filte
   await page.fill('form[data-form="reset"] input[name="password2"]', 'Tiklangan-Parol-9');
   await page.click('form[data-form="reset"] button[type="submit"]');
   await page.waitForFunction(() => location.hash.startsWith('#/login'));
+  await page.evaluate(() => sessionStorage.removeItem('next'));          // chiqib ketilgan sahifa (hisob sozlamalari) eslab qolinadi; bu qadam yangi kirishni tekshiradi
   await page.fill('input[name="login"]', second);
   await page.fill('input[name="password"]', 'Tiklangan-Parol-9');
   await page.click('form[data-form="login"] button[type="submit"]');

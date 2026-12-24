@@ -19,6 +19,10 @@ const ROLES = [
 ];
 
 (async () => {
+  // Qum maydoni (productionga o'xshash: APP_ENV=production DEMO_MODE=1) yoki lokal dev demo: ba'zi tekshiruvlar faqat qum maydoniga tegishli
+  const anon = await (await fetch(`${BASE}/api/catalog`)).json();
+  const SANDBOX = !!anon.demo && anon.demo_tools === false;
+  console.log(SANDBOX ? 'mode: sandbox (production-like)' : 'mode: local development demo');
   const browser = await chromium.launch();
   const errors = [];
   const fresh = async (opts = {}) => {
@@ -57,6 +61,8 @@ const ROLES = [
     await page.click('form[data-form="login"] button[type="submit"]');
     await page.waitForFunction((h) => location.hash.startsWith(h), hash, { timeout: 10000 });
     const me = await (await ctx.request.get(`${BASE}/api/auth/me`)).json();
+    const cat = await page.evaluate(async () => { const m = await import('/js/core.js'); const c = await m.loadCatalog(); return { sandbox: c.sandbox, testCard: c.payments.test_card, tools: c.demo_tools }; });
+    check(`${role}: after signing in the page uses the demo catalog, not the one it loaded as a guest`, cat.sandbox === SANDBOX && cat.testCard === true && cat.tools === true, JSON.stringify(cat));
     check(`${role}: pressing Kirish signs in`, me.user && me.user.email === email && me.user.is_demo === true && me.user.role === role, JSON.stringify(me.user && { e: me.user.email, d: me.user.is_demo }));
     await page.waitForSelector('.side-nav a.on');
     await page.screenshot({ path: path.join(OUT, `${role}_after_login.png`) });
@@ -70,7 +76,8 @@ const ROLES = [
   await page.click('form[data-form="login"] button[type="submit"]');
   await page.waitForFunction(() => location.hash.startsWith('#/admin'));
   const users = await (await ctx.request.get(`${BASE}/api/admin/users`)).json();
-  check('the demo admin sees only demo accounts', users.items.length >= 10 && users.items.every((u) => u.email.endsWith('@saranjom.uz')), String(users.items.length));
+  if (SANDBOX) check('the demo admin sees only demo accounts', users.items.length >= 10 && users.items.every((u) => u.email.endsWith('@saranjom.uz')), String(users.items.length));
+  else check('the demo admin sees the demo accounts', users.items.length >= 10, String(users.items.length));
   const system = await (await ctx.request.get(`${BASE}/api/admin/system`)).json();
   check('the demo admin cannot see the real server address or secrets', !JSON.stringify(system).match(/SECRET|SERVICE_KEY|password/i), '');
   await ctx.close();
@@ -82,9 +89,10 @@ const ROLES = [
     const r = await ctx.request.post(`${BASE}/api/auth/login`, { headers: { 'X-Requested-With': 'fetch' }, data: { login: ROLES[i % 3][1], password: 'Saranjom-2026' } });
     ok += r.ok() ? 1 : 0;
   }
-  for (let i = 0; i < 12; i++) await ctx.request.post(`${BASE}/api/auth/login`, { headers: { 'X-Requested-With': 'fetch' }, data: { login: 'malika@saranjom.uz', password: `noto'g'ri-${i}-Parol` } });
+  if (SANDBOX) for (let i = 0; i < 12; i++) await ctx.request.post(`${BASE}/api/auth/login`, { headers: { 'X-Requested-With': 'fetch' }, data: { login: 'malika@saranjom.uz', password: `noto'g'ri-${i}-Parol` } });          // oddiy serverda bu IP ni to'sadi (to'g'ri himoya), keyingi qadamlarni buzmaslik uchun faqat qum maydonida
   const after = await ctx.request.post(`${BASE}/api/auth/login`, { headers: { 'X-Requested-With': 'fetch' }, data: { login: 'jasur@saranjom.uz', password: 'Saranjom-2026' } });
-  check('twelve demo sign-ins and twelve wrong passwords later the demo still opens', ok === 12 && after.ok(), `${ok}/12, after=${after.status()}`);
+  if (SANDBOX) check('twelve demo sign-ins and twelve wrong passwords later the demo still opens', ok === 12 && after.ok(), `${ok}/12, after=${after.status()}`);
+  else check('twelve demo sign-ins in a row work', ok === 12 && after.ok(), `${ok}/12, after=${after.status()}`);
   await ctx.close();
 
   // 5) telefon: tanlash va kirish

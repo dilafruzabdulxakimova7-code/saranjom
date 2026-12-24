@@ -175,3 +175,18 @@ def test_the_client_ip_header_set_by_the_edge_beats_counting_hops(monkeypatch):
     assert client_ip(_req({"cf-connecting-ip": "<script>", "x-forwarded-for": "6.6.6.6, 9.9.9.9"})) == "9.9.9.9"
     monkeypatch.setattr(settings, "TRUSTED_PROXY_HOPS", 0)
     assert client_ip(_req(both)) == "172.16.0.9"                                                  # proksisiz muhitda sarlavhaga ishonilmaydi
+
+
+def test_the_catalog_tells_the_page_when_the_walking_demo_is_available(demo_site, monkeypatch):
+    """«Demo yurish» tugmasi faqat demo seansda chiqadi: haqiqiy tozalovchida server baribir rad etardi."""
+    monkeypatch.setattr(settings, "ENV", "production")
+    assert TestClient(app).get("/api/catalog").json()["demo_tools"] is False
+    real, _ = make_user("cleaner")
+    assert real.get("/api/catalog").json()["demo_tools"] is False
+    assert _demo_client("sardor@saranjom.uz").get("/api/catalog").json()["demo_tools"] is True
+
+
+def test_the_catalog_says_which_database_it_came_from(demo_site):
+    """Sahifa kirgandan keyin katalogni qayta yuklashi uchun: demo seansning katalogi demo bazadan, mehmonniki asosiy bazadan."""
+    assert TestClient(app).get("/api/catalog").json()["sandbox"] is False
+    assert _demo_client("malika@saranjom.uz").get("/api/catalog").json()["sandbox"] is True

@@ -70,4 +70,4 @@ Sozlamalar → Tizim va xavfsizlik sahifasida joriy qiymat ko‘rinadi.
 Render → Deploys → oldingi deploy → Rollback. Baza uchun: 0-banddagi zaxira. Yangi ustunlar eski kodni buzmaydi (faqat qo‘shilgan).
 
 ## Hozirgi sinov natijasi (2026-12-20, lokal)
-`pytest`: **277 o‘tdi** · Brauzer: tracking 15/15, sidebar 42/42, settings 35/35, drawers 28/28, palette 11/11, wizard 10/10, passkey 13/13, pwa 9/9, dashboards 38/38, applicant 16/16, progress 20/20, auth 40/40 · Maket (`layout-audit.js`): 1656 sahifa ko‘rinishi, 0 topilma · Tezlik: LCP 220–370 ms, CLS 0.000. Tafsilot: `docs/QA_FINAL_REPORT.md`.
+`pytest`: **304 o‘tdi** (~3 daqiqa) · Brauzer (2026-12-24, qum maydoni serverida): demo-login 17/17 (qum maydoni va lokal demo rejimida ham), tracking 15/15, sidebar 42/42, settings 35/35, drawers 28/28, palette 11/11, wizard 10/10, pwa 9/9, dashboards 38/38, applicant 16/16, progress 20/20; passkey 13/13 va auth 40/40 (`localhost`dagi dev serverda) · Maket (`layout-audit.js`, 360 va 1280 px, uz va ru, hamma rol): 268 ko‘rinish, 0 topilma; sakkiz kenglikli to‘liq matritsa bu safar qayta yurgizilmadi · Tezlik: `docs/PERFORMANCE.md`. Tafsilot: `docs/QA_FINAL_REPORT.md`.

@@ -1,5 +1,5 @@
 // Xizmat ishchisi: dastur qobig'i oldindan keshlanadi (offlayn ham ochiladi), rasmlar kesh-birinchi, shaxsiy ma'lumot (API) HECH QACHON keshlanmaydi.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const SHELL_CACHE = `saranjom-shell-${VERSION}`;
 const IMAGE_CACHE = `saranjom-img-${VERSION}`;
 const MAX_IMAGES = 80;
@@ -16,12 +16,14 @@ const SHELL = [
   '/js/bus.js',
   '/js/core.js',
   '/js/drawer.js',
+  '/js/early.js',
   '/js/i18n-en.js',
   '/js/i18n-ru.js',
   '/js/logo.js',
   '/js/map.js',
   '/js/palette.js',
   '/js/passkey.js',
+  '/js/prefs.js',
   '/js/pwa.js',
   '/js/theme.js',
   '/js/ui.js',

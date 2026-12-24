@@ -23,3 +23,14 @@
   media.addEventListener('change', apply);
   apply();
 }());
+
+// Tanlangan til lug'ati (ru/en) core.js yuklanishini kutmasdan oldindan yuklanadi (o'zbekchaga lug'at kerak emas)
+(function () {
+  var m = document.cookie.match(/(?:^|;\s*)lang=(ru|en)/);
+  var l = m ? m[1] : (!/(?:^|;\s*)lang=/.test(document.cookie) && (navigator.language || '').slice(0, 2) === 'ru' ? 'ru' : '');
+  if (!l) return;
+  var link = document.createElement('link');
+  link.rel = 'modulepreload';
+  link.href = '/js/i18n-' + l + '.js';
+  document.head.appendChild(link);
+}());

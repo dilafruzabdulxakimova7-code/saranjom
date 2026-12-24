@@ -1,6 +1,6 @@
 // Joylashuv: mijoz kuzatuvi, tozalovchining joylashuv ulashishi, manzil nuqtasi va administrator xaritasi.
 import { act } from './bus.js';
-import { ApiError, del, fmtDate, get, html, icon, loadCatalog, loc, post, raw, statusBadge, t, toast } from './core.js';
+import { ApiError, del, fmtDate, get, html, icon, loadCatalog, loc, post, raw, state, statusBadge, t, toast } from './core.js';
 import { createMap } from './map.js';
 import { openByName } from './views-drawers.js';
 import { banner } from './views-shared.js';
@@ -66,7 +66,7 @@ function actionsHtml(b, tr, role, cat) {
   const sharing = share?.id === b.id;
   return html`${sharing ? html`<button type="button" class="btn danger sm" data-act="share-stop">${t("Ulashishni to'xtatish")}</button>`
       : tr.can_share ? html`<button type="button" class="btn sm" data-act="share-start" data-id="${b.id}">${icon('pin', 16)} ${t("Yo'lga chiqdim: joylashuvni ulashish")}</button>
-        ${cat.demo ? html`<button type="button" class="btn ghost sm" data-act="share-demo" data-id="${b.id}">▶ ${t('Demo yurish')}</button>` : ''}`
+        ${cat.demo_tools || state.user?.is_demo ? html`<button type="button" class="btn ghost sm" data-act="share-demo" data-id="${b.id}">▶ ${t('Demo yurish')}</button>` : ''}`
       : tr.enabled ? html`<span class="muted">${t('Joylashuvni ish boshlanishiga {n} soat qolganda ulashish mumkin', { n: tr.window_hours })}</span>` : ''}
     <a class="btn ghost sm" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${tr.destination.lat},${tr.destination.lng}">${t("Yo'l ko'rsatish")} ↗</a>${notes}`;
 }

@@ -24,14 +24,16 @@ export function initPwa() {
   paint();
 
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('/sw.js').then((reg) => {
+  // Qobiqni oldindan keshlash (~40 fayl) sahifa to'liq chizilgandan keyin boshlanadi: birinchi ochilish tarmog'ini band qilmaydi
+  const register = () => setTimeout(() => navigator.serviceWorker.register('/sw.js').then((reg) => {
     reg.addEventListener('updatefound', () => {
       const worker = reg.installing;
       worker?.addEventListener('statechange', () => {
         if (worker.state === 'installed' && navigator.serviceWorker.controller) toast(t('Yangi versiya tayyor. Sahifani yangilang'), 'ok');
       });
     });
-  }).catch(() => { /* HTTP yoki cheklangan brauzer: dastur xizmat ishchisiz ham ishlaydi */ });
+  }).catch(() => { /* HTTP yoki cheklangan brauzer: dastur xizmat ishchisiz ham ishlaydi */ }), 1500);
+  if (document.readyState === 'complete') register(); else window.addEventListener('load', register, { once: true });
 }
 
 act.install = async () => {

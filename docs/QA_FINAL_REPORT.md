@@ -6,7 +6,7 @@ Lokal serverda, demo ma’lumot bilan. Commit, push va deploy qilinmagan.
 
 | Tekshiruv | Natija |
 |---|---|
-| `pytest` | **277 o‘tdi, 0 xato** |
+| `pytest` | **304 o‘tdi, 0 xato** (2026-12-24; qum maydoni, tezlik va katalog testlari qo‘shildi) |
 | `tracking.js` (xarita, joylashuv ulashish va to‘xtatish, manzil nuqtasi, chop etish, shartnoma, hisob-kitob) | **15/15** |
 | `sidebar.js` (menyuni yig‘ish: uch rol, kompyuter, planshet, past ekran) | **42/42** |
 | Eski brauzer testlari (settings, drawers, palette, wizard, passkey, pwa, dashboards, applicant, progress, auth) | hammasi o‘tdi |

@@ -55,7 +55,8 @@ async def catalog(request: Request):
         }
     from ..config import settings
     return ok({"services": services, "extras": extras, "areas": areas, "settings": sett, "limits": LIMITS, "stats": stats,
-               "payments": {"test_card": sandbox.payment_test_mode()}, "demo": demo.public() if settings.demo_login else False})
+               "payments": {"test_card": sandbox.payment_test_mode()}, "demo": demo.public() if settings.demo_login else False,
+               "demo_tools": sandbox.demo_tools(), "sandbox": sandbox.active()})
 
 
 async def legal_text(request: Request):

@@ -3,6 +3,7 @@
 import { act, forms, inputs, refresh } from './bus.js';
 import { LANGS, confirmBox, fmtStamp, get, go, html, icon, lang, loadCatalog, money, post, put, raw, state, t, toast } from './core.js';
 import { installCard } from './pwa.js';
+import { applyDisplayPrefs, compactOn, motionOn } from './prefs.js';
 import { levelBadge } from './ui.js';
 import { deviceName, passkeyCard, profileForms } from './views-shared.js';
 
@@ -223,17 +224,11 @@ const ACCOUNT_CATS = (role) => [['profile', 'user', t('Profil'), t('Ism, telefon
   ['notifications', 'bell', t('Bildirishnomalar'), t('Qaysilari keladi')], ['appearance', 'sun', t("Ko'rinish"), t('Mavzu, til, animatsiya')], ['app', 'download', t('Ilova'), t("O'rnatish va offlayn")], ['privacy', 'shield', t('Maxfiylik'), t("Ma'lumotlarni yuklab olish, o'chirish")],
   ...(role === 'cleaner' ? [['cleaner', 'award', t('Tozalovchi profili'), t('Hududlar va hujjatlar')]] : [])];
 
-const motionOn = () => { try { return localStorage.getItem('sjMotion') !== 'reduced'; } catch { return true; } };
-const compactOn = () => { try { return localStorage.getItem('sjDensity') === 'compact'; } catch { return false; } };
-export function applyDisplayPrefs() {
-  document.body.classList.toggle('reduce-motion', !motionOn());
-  document.body.classList.toggle('compact', compactOn());
-}
 const toggle = (attr, checked, label, hint) => html`<label class="switch2"><input type="checkbox" ${raw(attr)} ${checked ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span class="sw-t"><b>${label}</b><small>${hint}</small></span></label>`;
 
 async function accountPanel(key) {
   const u = state.user;
-  if (key === 'security') { const keys = await get('/api/account/passkeys'); return { header: head('lock', t('Xavfsizlik'), t('Parol va passkey')), body: html`${profileForms.password()}${passkeyCard(keys.items)}` }; }
+  if (key === 'security') { const keys = await get('/api/account/passkeys'); return { header: head('lock', t('Xavfsizlik'), t('Parol va passkey')), body: html`${u.is_demo ? '' : profileForms.password()}${passkeyCard(keys.items)}` }; }
   if (key === 'devices') {
     const sess = await get('/api/account/sessions');
     return { header: head('globe', t('Qurilmalar'), t('Hisobingizga kirilgan qurilmalar')), body: html`<div class="card"><div class="row between wrap"><h3>${t('Faol qurilmalar')}</h3><button class="btn ghost sm" data-act="logout-all">${t('Boshqa qurilmalardan chiqish')}</button></div>

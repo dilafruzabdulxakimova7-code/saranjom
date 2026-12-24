@@ -191,7 +191,11 @@ const group = async (page, g) => (await api(page, '/api/admin/settings/all')).gr
   const f = await fresh.newPage();
   await f.goto(`${BASE}/#/`);
   await f.waitForSelector('.hero2');
-  check('a first-time visitor gets the administrator\'s default language', (await f.evaluate(() => document.documentElement.lang)) === 'en');
+  // Qum maydonida (productionga o'xshash demo) demo administrator sozlamalari faqat demo bazada qoladi: mehmon ularni ko'rmasligi kerak
+  const anon = await (await fetch(`${BASE}/api/catalog`)).json();
+  const sandboxed = !!anon.demo && anon.demo_tools === false;
+  const firstLang = await f.evaluate(() => document.documentElement.lang);
+  check(sandboxed ? 'sandbox: the demo administrator\'s language setting does not reach real visitors' : 'a first-time visitor gets the administrator\'s default language', sandboxed ? firstLang !== 'en' : firstLang === 'en');
   await api(p, '/api/admin/settings/general/reset', { method: 'POST', body: {} });
 
   const errs = [...ad.errors, ...cu.errors, ...gu.errors, ...ph.errors];

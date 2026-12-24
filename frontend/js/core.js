@@ -1,10 +1,13 @@
 // Umumiy yadro: API, til, xavfsiz HTML shablon, modal, toast, formatlash.
-import { EN } from './i18n-en.js';
-import { RU } from './i18n-ru.js';
-
 // ---------- Til ----------
 export const LANGS = { uz: "O'zbekcha", ru: 'Русский', en: 'English' };
-const DICT = { ru: RU, en: EN };
+// Lug'atlar (~25 KB gzip) faqat kerak bo'lgan til uchun yuklanadi: o'zbekcha matn kalit sifatida kodning o'zida bor
+const DICT = {};
+const DICT_FILE = { ru: () => import('./i18n-ru.js').then((m) => m.RU), en: () => import('./i18n-en.js').then((m) => m.EN) };
+async function loadDict(l) {
+  if (!DICT_FILE[l] || DICT[l]) return;
+  try { DICT[l] = await DICT_FILE[l](); } catch { /* tarmoq yo'q: o'zbekcha matn ko'rinadi, keyingi safar qayta uriniladi */ }
+}
 function initialLang() {
   const c = (document.cookie.match(/(?:^|;\s*)lang=(uz|ru|en)/) || [])[1];
   if (c) return c;
@@ -17,13 +20,14 @@ try { hadStored = Object.hasOwn(LANGS, localStorage.getItem('lang')); } catch { 
 /** Foydalanuvchi tilni hali tanlamagan (birinchi tashrif) bo'lsa — administrator belgilagan boshlang'ich til qo'llanadi. */
 export const langWasChosen = hadCookie || hadStored;
 export let lang = initialLang();
-export function setLang(l) {
+export async function setLang(l) {
+  await loadDict(l);
   lang = l;
   document.cookie = `lang=${l}; path=/; max-age=31536000; samesite=lax`;
   try { localStorage.setItem('lang', l); } catch { /* private mode */ }
   document.documentElement.lang = l;
 }
-setLang(lang);
+await setLang(lang);
 
 /** t("O'zbekcha matn {n}", {n: 3}) — tarjima tanlangan til lug'atidan olinadi. */
 export function t(text, params) {
@@ -56,7 +60,9 @@ export async function api(path, { method = 'GET', body } = {}) {
   const file = body instanceof Blob;      // fayl o'zi yuboriladi, qolgani JSON
   let res;
   try {
-    res = await fetch(path, {
+    const early = method === 'GET' && window.sjEarly?.[path];          // early.js allaqachon yuborgan so'rov (faqat birinchi marta)
+    if (early) { delete window.sjEarly[path]; res = await early.catch(() => null); }
+    res ||= await fetch(path, {
       method, credentials: 'same-origin',
       headers: { 'X-Requested-With': 'fetch', ...(body !== undefined ? { 'Content-Type': file ? body.type || 'application/octet-stream' : 'application/json' } : {}) },
       body: body === undefined ? undefined : file ? body : JSON.stringify(body),
@@ -105,6 +111,8 @@ export async function loadMe() {
   const r = await get('/api/auth/me');
   state.user = r.user;
   state.unread = r.user ? r.user.unread : 0;
+  if (state.catalog && !!state.catalog.sandbox !== !!r.user?.is_demo) state.catalog = null;          // demo bazadan kelgan katalog kirgandan/chiqqandan keyin qayta yuklanadi
+  try { if (r.user) localStorage.setItem('sjRole', r.user.role); else localStorage.removeItem('sjRole'); } catch { /* private rejim */ }          // early.js: keyingi ochilishda bo'lim oldindan yuklanadi
   return state.user;
 }
 

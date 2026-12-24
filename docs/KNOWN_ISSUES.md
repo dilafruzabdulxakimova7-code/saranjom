@@ -46,4 +46,5 @@ Eng muhimi `docs/SECURITY_AUDIT.md` boshidagi ro‘yxat (demo akkauntlarni blokl
 - Demo baza Render’ning vaqtinchalik diskida: har qayta ishga tushganda va har `DEMO_RESET_HOURS` soatda (hech kim ishlamayotganda) toza nusxadan boshlanadi. Demo ma’lumot Supabase’ga saqlanmaydi.
 - Demo bazaga kirgan odamning sessiyasi shu yangilanishda yopiladi: qayta kirish kerak.
 - Demo hisoblar ochiq parol bilan kiriladi, lekin tezlik chegarasi bor (bir IP’dan daqiqasiga 60 ta).
+- Demo kirgandan keyin sahifa katalogni qayta yuklaydi (demo bazadan); sessiya tugasa yoki chiqilsa asosiy bazadan. Bir vaqtda ikki xil sessiya (demo va haqiqiy) bitta brauzerda ochilmaydi: oxirgi kirgani amal qiladi.
 - `CLIENT_IP_HEADER=cf-connecting-ip` — Render Cloudflare orqasida turishiga tayanadi (Render hujjatlari bo‘yicha). Render buni o‘zgartirsa yoki to‘g‘ridan-to‘g‘ri ulanishga ruxsat bersa, sarlavhani soxtalashtirish mumkin: shunda `CLIENT_IP_HEADER` ni bo‘shatib, `TRUSTED_PROXY_HOPS=2` sinab ko‘ring.

@@ -187,6 +187,7 @@
 
 /* ---------- tahlil ---------- */
 .kpis2 { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); margin-bottom: 14px; }
+@media (min-width: 760px) { .kpis2 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }          /* katta raqamlar (10 645 000 so'm) bir qatorda sig'sin */
 .kpi2 { display: grid; gap: 2px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow-1); } .kpi2 b { font-size: clamp(1.2rem, 1rem + 1vw, 1.55rem); overflow-wrap: anywhere; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 6px; } .kpi2 > span { color: var(--muted); font-size: .86rem; }
 .kpi2-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ic-bub.sm { width: 34px; height: 34px; border-radius: 10px; }
 .delta { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: .76rem; font-weight: 800; } .delta.ok { background: var(--ok-bg); color: var(--ok-text); } .delta.bad { background: var(--bad-bg); color: var(--bad-text); }

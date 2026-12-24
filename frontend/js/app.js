@@ -2,27 +2,15 @@
 import { act, forms, inputs, setRerender } from './bus.js';
 import { ApiError, HOME, LANGS, langWasChosen, closeModal, get, go, html, icon, lang, loadCatalog, loadMe, modal, post, raw, setLang, state, submitForm, t, toast, patch } from './core.js';
 import { publicRoutes } from './views-public.js';
-import { customerRoutes } from './views-customer.js';
-import { cleanerRoutes } from './views-cleaner.js';
-import { adminRoutes } from './views-admin.js';
-import { analyticsRoutes } from './views-analytics.js';
-import { scheduleRoutes } from './views-schedule.js';
-import { appRoutes } from './views-app.js';
-import { applyDisplayPrefs, settingsRoutes } from './views-settings.js';
-import { legalRoutes } from './views-legal.js';
-import { stopShare, trackRoutes } from './views-track.js';
-import { billingRoutes } from './views-billing.js';
-import { contractRoutes } from './views-contracts.js';
-import { demoRoutes } from './views-demo.js';
+import { applyDisplayPrefs } from './prefs.js';
 import { sharedRoutes } from './views-shared.js';
 import { effects, labelTables, skeleton, tiltEffects } from './ui.js';
 import { openPalette, paletteOpen } from './palette.js';
 import { logo } from './logo.js';
 import { closeDrawer, drawerOpen } from './drawer.js';
-import { openByName } from './views-drawers.js';
 import { canInstall, initPwa, offlineScreen, onInstallChange } from './pwa.js';
 
-const ROUTES = [...publicRoutes, ...customerRoutes, ...cleanerRoutes, ...adminRoutes, ...analyticsRoutes, ...scheduleRoutes, ...appRoutes, ...settingsRoutes, ...legalRoutes, ...trackRoutes, ...billingRoutes, ...contractRoutes, ...demoRoutes, ...sharedRoutes];
+const ROUTES = [...publicRoutes, ...sharedRoutes];
 const main = document.getElementById('main');
 
 function compile(pattern) {
@@ -31,6 +19,26 @@ function compile(pattern) {
   return { rx, keys };
 }
 ROUTES.forEach((r) => Object.assign(r, compile(r.path)));
+
+// Rol bo'limlari faqat kerak bo'lganda yuklanadi: mehmon admin va tozalovchi kodini yuklab olmaydi, til lug'ati ham faqat tanlangani.
+// Jadval (fayllar import zanjiri bilan) early.js da turadi; har fayl o'z yo'llarini `...Routes` nomli massivda eksport qiladi.
+const SECTIONS = window.sjSections;
+const sectionLoads = {};
+const registered = new WeakSet();
+const loaded = {};                                          // yuklangan modullar (chiqishda joylashuv ulashishni to'xtatish uchun)
+function loadSection(path) {
+  const key = path.split('/')[1];
+  if (!Object.hasOwn(SECTIONS, key)) return null;
+  const files = SECTIONS[key];
+  return (sectionLoads[key] ||= Promise.all(files.map((f) => loaded[f] || import(`./${f}.js`).then((m) => (loaded[f] = m)))).then((mods) => {
+    for (const m of mods) for (const [name, list] of Object.entries(m)) {
+      if (!name.endsWith('Routes') || registered.has(list)) continue;
+      registered.add(list);
+      list.forEach((r) => Object.assign(r, compile(r.path)));
+      ROUTES.push(...list);
+    }
+  }).catch((e) => { delete sectionLoads[key]; throw e; }));
+}
 
 const currentPath = () => (location.hash.slice(1).split('?')[0].split('#')[0] || '/');
 const currentQuery = () => new URLSearchParams(location.hash.split('?')[1] || '');
@@ -254,6 +262,11 @@ async function render() {
   closeLauncher();
   closeDrawer(false);
   const path = currentPath();
+  try { await loadSection(path); } catch {
+    if (token === renderToken) main.innerHTML = html`<div class="empty"><h2>${t('Xatolik yuz berdi')}</h2><button class="btn" data-act="reload">${t('Qayta urinish')}</button></div>`.s;
+    return;
+  }
+  if (token !== renderToken) return;
   let match = null, params = {};
   for (const r of ROUTES) {
     const m = r.rx.exec(path);
@@ -312,7 +325,7 @@ setRerender(render);
 // ---------- Umumiy hodisalar ----------
 inputs['ui-lang'] = async (el) => {
   const keepFocus = document.activeElement === el;           // faqat o'zi tanlagan bo'lsa fokus qaytariladi (panel ochiq bo'lsa tegilmaydi)
-  setLang(el.value);
+  await setLang(el.value);
   if (state.user) { try { await patch('/api/account/profile', { lang: el.value }); } catch { /* tilni saqlab bo'lmadi: sahifa baribir almashadi */ } }
   await render();
   if (keepFocus) document.querySelector('#header .lang')?.focus();          // klaviatura bilan tanlaganda fokus yo'qolmasin
@@ -329,19 +342,21 @@ act['modal-close'] = () => closeModal();
 act.palette = () => openPalette(paletteItems);
 act.logout = async (el, ev) => {
   ev.preventDefault();
-  stopShare();                                     // chiqishdan keyin joylashuv yuborilmaydi
+  loaded['views-track']?.stopShare();              // chiqishdan keyin joylashuv yuborilmaydi
   try { await post('/api/auth/logout'); } catch { /* chiqish baribir davom etadi */ }
-  state.user = null; state.unread = 0;
+  state.user = null; state.unread = 0; state.catalog = null;          // demo bazadan chiqilsa, katalog asosiy bazadan qayta olinadi
+  try { localStorage.removeItem('sjRole'); } catch { /* private rejim */ }
   go('/');
   await render();
 };
 
+const openDrill = (el) => import('./views-drawers.js').then((m) => m.openByName(el.dataset.drawer, el.dataset.arg));
 document.addEventListener('click', async (e) => {
   if (e.target.closest('.menu-list a')) closeModal();            // joriy sahifa tanlansa ham varaq yopiladi
   const modalWrap = e.target.closest('.modal-wrap');
   if (modalWrap && e.target === modalWrap) return closeModal();
   const drill = e.target.closest('[data-drawer]');
-  if (drill && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); openByName(drill.dataset.drawer, drill.dataset.arg); return; }
+  if (drill && !(e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); openDrill(drill); return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const fn = act[el.dataset.act];
@@ -364,7 +379,7 @@ document.addEventListener('change', (e) => { const el = e.target.closest('[data-
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (drawerOpen() && !document.getElementById('modal') && !paletteOpen()) closeDrawer(); else closeModal(); }
   const onDrill = document.activeElement?.closest?.('[data-drawer]');
-  if (onDrill && (e.key === 'Enter' || e.key === ' ') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(onDrill.tagName)) { e.preventDefault(); openByName(onDrill.dataset.drawer, onDrill.dataset.arg); }
+  if (onDrill && (e.key === 'Enter' || e.key === ' ') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(onDrill.tagName)) { e.preventDefault(); openDrill(onDrill); }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
   if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing && !paletteOpen() && !document.getElementById('modal'))) { e.preventDefault(); openPalette(paletteItems); }
 });
@@ -386,10 +401,14 @@ setInterval(async () => {
   applyDisplayPrefs();
   initPwa();
   onInstallChange(() => chrome(currentPath()));
+  // ochilayotgan sahifa bo'limi /api/auth/me javobini kutmasdan yuklana boshlaydi (early.js fayllarni allaqachon oldindan yuklagan)
+  let hint = '';
+  try { hint = localStorage.getItem('sjRole') || ''; } catch { /* private rejim */ }
+  loadSection(currentPath() === '/' && hint ? '/' + hint : currentPath())?.catch(() => {});
   try {
     const [, cat] = await Promise.all([loadMe(), loadCatalog()]);
     const first = cat.settings.general.default_language;
-    if (!langWasChosen && first !== lang && !/^ru/.test(navigator.language || '')) setLang(first);          // birinchi tashrif: administrator belgilagan til
+    if (!langWasChosen && first !== lang && !/^ru/.test(navigator.language || '')) await setLang(first);          // birinchi tashrif: administrator belgilagan til
   } catch (e) {
     if (e instanceof ApiError && e.status === 0) { chrome('/'); main.innerHTML = offlineScreen().s; return; }
     console.error(e);
